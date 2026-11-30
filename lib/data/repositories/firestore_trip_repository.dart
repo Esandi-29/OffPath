@@ -44,9 +44,19 @@ class FirestoreTripRepository implements TripRepository {
     }).catchError(_logError);
   }
 
+  /// Firestore doesn't delete a document's subcollections with it, so the
+  /// trip's activities are deleted first, in the same batch.
   @override
   void deleteTrip(String uid, String tripId) {
-    _trips(uid).doc(tripId).delete().catchError(_logError);
+    final trip = _trips(uid).doc(tripId);
+    trip.collection('activities').get().then((activities) {
+      final batch = _db.batch();
+      for (final doc in activities.docs) {
+        batch.delete(doc.reference);
+      }
+      batch.delete(trip);
+      return batch.commit();
+    }).catchError(_logError);
   }
 
   static void _logError(Object error) =>
