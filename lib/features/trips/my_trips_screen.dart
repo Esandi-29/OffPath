@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/offpath_colors.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/network_photo.dart';
 import '../../core/widgets/section_header.dart';
@@ -10,6 +9,7 @@ import '../../data/models/trip.dart';
 import '../auth/auth_providers.dart';
 import 'trip_format.dart';
 import 'trip_providers.dart';
+import 'trip_status_chip.dart';
 
 /// My trips: upcoming trips (including ones happening now) as photo cards,
 /// then past trips as compact rows. Opened from Profile.
@@ -99,6 +99,7 @@ class _TripList extends StatelessWidget {
 }
 
 /// Large card: destination photo with a status chip, then the details.
+/// Tapping it opens Trip details.
 class _UpcomingTripCard extends StatelessWidget {
   const _UpcomingTripCard({required this.trip, required this.today});
 
@@ -109,65 +110,60 @@ class _UpcomingTripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final happeningNow = trip.statusOn(today) == TripStatus.happeningNow;
 
-    return Container(
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 150,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                NetworkPhoto(url: trip.photoUrl),
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: happeningNow
-                      ? const _StatusChip(_ChipKind.happeningNow)
-                      : _StatusChip(
-                    _ChipKind.countdown,
-                    label: formatCountdown(trip.daysUntilStart(today)),
+      child: InkWell(
+        onTap: () => context.push('/trips/${trip.id}'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 150,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  NetworkPhoto(url: trip.photoUrl),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: TripStatusChip(trip: trip, today: today),
                   ),
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: _TripMenu(trip: trip, onPhoto: true),
-                ),
-              ],
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: _TripMenu(trip: trip, onPhoto: true),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(trip.title, style: text.titleLarge),
-                const SizedBox(height: 6),
-                _IconLine(icon: Icons.place_outlined, text: trip.place),
-                const SizedBox(height: 4),
-                _IconLine(
-                  icon: Icons.calendar_today_outlined,
-                  text: '${formatTripDates(trip.startDate, trip.endDate)}'
-                      ' · ${formatDayCount(trip.dayCount)}',
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(trip.title, style: text.titleLarge),
+                  const SizedBox(height: 6),
+                  _IconLine(icon: Icons.place_outlined, text: trip.place),
+                  const SizedBox(height: 4),
+                  _IconLine(
+                    icon: Icons.calendar_today_outlined,
+                    text: '${formatTripDates(trip.startDate, trip.endDate)}'
+                        ' · ${formatDayCount(trip.dayCount)}',
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Compact row for a trip that has ended.
+/// Compact row for a trip that has ended. Tapping it opens Trip details.
 class _PastTripCard extends StatelessWidget {
   const _PastTripCard({required this.trip});
 
@@ -178,47 +174,49 @@ class _PastTripCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              width: 76,
-              height: 76,
-              child: NetworkPhoto(url: trip.photoUrl),
-            ),
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/trips/${trip.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 76,
+                  height: 76,
+                  child: NetworkPhoto(url: trip.photoUrl),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TripStatusChip(trip: trip, today: DateTime.now()),
+                    const SizedBox(height: 6),
+                    Text(
+                      trip.title,
+                      style: text.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    _IconLine(
+                      icon: Icons.place_outlined,
+                      text: '${trip.place} · ${formatTripMonth(trip.startDate)}',
+                    ),
+                  ],
+                ),
+              ),
+              _TripMenu(trip: trip),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _StatusChip(
-                  trip.visited == true ? _ChipKind.visited : _ChipKind.past,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  trip.title,
-                  style: text.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                _IconLine(
-                  icon: Icons.place_outlined,
-                  text: '${trip.place} · ${formatTripMonth(trip.startDate)}',
-                ),
-              ],
-            ),
-          ),
-          _TripMenu(trip: trip),
-        ],
+        ),
       ),
     );
   }
@@ -336,59 +334,6 @@ class _IconLine extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-enum _ChipKind { countdown, happeningNow, past, visited }
-
-/// Pill showing where a trip is in time, in the mockup's colours.
-class _StatusChip extends StatelessWidget {
-  const _StatusChip(this.kind, {this.label = ''});
-
-  final _ChipKind kind;
-  final String label; // only used for the countdown
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.offPath;
-    final scheme = Theme.of(context).colorScheme;
-
-    final (background, foreground, icon, words) = switch (kind) {
-      _ChipKind.countdown =>
-      (colors.hiddenGem, colors.onAccent, Icons.schedule, label),
-      _ChipKind.happeningNow =>
-      (colors.success, colors.onAccent, Icons.luggage_outlined, 'Happening now'),
-      _ChipKind.past => (
-      scheme.surfaceContainerHighest,
-      scheme.onSurfaceVariant,
-      Icons.history,
-      'Past',
-      ),
-      _ChipKind.visited =>
-      (colors.success, colors.onAccent, Icons.check, 'Visited'),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: foreground),
-          const SizedBox(width: 4),
-          Text(
-            words,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
