@@ -15,6 +15,7 @@ import '../../features/saved/saved_screen.dart';
 import '../../features/trips/my_trips_screen.dart';
 import '../../features/trips/trip_form_screen.dart';
 import 'app_shell.dart';
+import '../../features/itinerary/trip_details_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -126,6 +127,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/trips/:id/edit',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => TripFormScreen(
+          tripId: state.pathParameters['id']!,
+        ),
+      ),
+
+      // Trip details + itinerary. Listed after '/trips/new' on purpose:
+      // go_router uses the first match, and ':id' would also match "new".
+      GoRoute(
+        path: '/trips/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => TripDetailsScreen(
           tripId: state.pathParameters['id']!,
         ),
       ),
