@@ -47,6 +47,11 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  String? updatedName; // what the Edit name sheet sent
+
+  @override
+  Future<void> updateDisplayName(String name) async => updatedName = name;
 }
 
 const sampleDestination = Destination(
@@ -187,11 +192,13 @@ Future<void> pumpApp(
     WidgetTester tester,
     AppUser? user, {
       FakeSavedRepository? saved,
+      FakeAuthRepository? auth,
     }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        authRepositoryProvider.overrideWithValue(FakeAuthRepository(user)),
+        authRepositoryProvider
+            .overrideWithValue(auth ?? FakeAuthRepository(user)),
         destinationRepositoryProvider
             .overrideWithValue(FakeDestinationRepository()),
         tripRepositoryProvider.overrideWithValue(FakeTripRepository()),
@@ -433,6 +440,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(saved.items.single.id, 'destination_narangala');
       expect(find.text('Narangala'), findsOneWidget);
+    });
+  });
+
+  group('Profile hub', () {
+    const user = AppUser(
+        uid: 'test', email: 'test@offpath.app', displayName: 'Test User');
+
+    testWidgets('shows initials and the trip, visited and saved counts',
+        (tester) async {
+      final saved =
+          FakeSavedRepository([SavedItem.fromDestination(sampleDestination)]);
+      await pumpApp(tester, user, saved: saved);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('TU'), findsOneWidget); // avatar initials
+      expect(find.text('Test User'), findsOneWidget);
+      // 1 trip, 0 visited, 1 saved.
+      expect(find.text('1'), findsNWidgets(2));
+      expect(find.text('0'), findsOneWidget);
+    });
+
+    testWidgets('Edit name checks the field and saves the new name',
+        (tester) async {
+      final auth = FakeAuthRepository(user);
+      await pumpApp(tester, user, auth: auth);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit name'));
+      await tester.pumpAndSettle();
+
+      // Empty name: error, nothing saved.
+      await tester.enterText(find.byType(TextFormField), '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter your name.'), findsOneWidget);
+      expect(auth.updatedName, isNull);
+
+      // Valid name: saved, sheet closes.
+      await tester.enterText(find.byType(TextFormField), 'Esandi');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(auth.updatedName, 'Esandi');
+      expect(find.text('Name updated'), findsOneWidget);
     });
   });
 }
