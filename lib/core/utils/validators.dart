@@ -59,4 +59,16 @@ abstract final class Validators {
 
   static String? tripNotes(String? value) =>
       (value ?? '').length > 500 ? 'Notes must be 500 characters or fewer.' : null;
+
+  // ---- Activity form ----
+
+  static String? activityTitle(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Please enter an activity title.';
+    if (v.length > 60) return 'Title must be 60 characters or fewer.';
+    return null;
+  }
+
+  static String? activityNote(String? value) =>
+      (value ?? '').length > 200 ? 'Note must be 200 characters or fewer.' : null;
 }

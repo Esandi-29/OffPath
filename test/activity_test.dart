@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offpath/core/utils/validators.dart';
 import 'package:offpath/data/models/activity.dart';
 import 'package:offpath/features/itinerary/activity_format.dart';
 
@@ -71,6 +72,21 @@ void main() {
 
     test('days carry over into the next month', () {
       expect(formatDayChip(DateTime(2027, 3, 30), 3), 'Day 3 · 1 Apr');
+    });
+  });
+
+  group('Activity form validators', () {
+    test('title is required and at most 60 characters', () {
+      expect(Validators.activityTitle(' '), 'Please enter an activity title.');
+      expect(Validators.activityTitle('a' * 61),
+          'Title must be 60 characters or fewer.');
+      expect(Validators.activityTitle('Lunch in the village'), isNull);
+    });
+
+    test('note is optional but at most 200 characters', () {
+      expect(Validators.activityNote(''), isNull);
+      expect(Validators.activityNote('a' * 201),
+          'Note must be 200 characters or fewer.');
     });
   });
 }
