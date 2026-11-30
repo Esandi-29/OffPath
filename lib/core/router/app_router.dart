@@ -16,6 +16,8 @@ import '../../features/trips/my_trips_screen.dart';
 import '../../features/trips/trip_form_screen.dart';
 import 'app_shell.dart';
 import '../../features/itinerary/trip_details_screen.dart';
+import '../../features/itinerary/activity_form_screen.dart';
+import '../../features/itinerary/choose_experience_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -138,6 +140,34 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => TripDetailsScreen(
           tripId: state.pathParameters['id']!,
+        ),
+      ),
+
+      // Itinerary: pick an experience, then the activity form.
+      GoRoute(
+        path: '/trips/:id/experiences',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ChooseExperienceScreen(
+          tripId: state.pathParameters['id']!,
+          day: int.tryParse(state.uri.queryParameters['day'] ?? '') ?? 1,
+        ),
+      ),
+      GoRoute(
+        path: '/trips/:id/activities/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ActivityFormScreen(
+          tripId: state.pathParameters['id']!,
+          initialDay:
+          int.tryParse(state.uri.queryParameters['day'] ?? '') ?? 1,
+          experienceId: state.uri.queryParameters['experience'],
+        ),
+      ),
+      GoRoute(
+        path: '/trips/:id/activities/:activityId/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ActivityFormScreen(
+          tripId: state.pathParameters['id']!,
+          activityId: state.pathParameters['activityId']!,
         ),
       ),
     ],

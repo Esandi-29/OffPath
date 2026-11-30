@@ -17,6 +17,7 @@ import '../trips/trip_providers.dart';
 import '../trips/trip_status_chip.dart';
 import 'activity_format.dart';
 import 'activity_providers.dart';
+import 'add_activity_sheet.dart';
 
 /// Trip details: photo header, trip notes, a chip per day and the
 /// itinerary timeline for the selected day. Opened by tapping a trip card.
@@ -81,12 +82,8 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
         : 1;
   }
 
-  void _addActivity() {
-    // The add sheet and activity form arrive in 3.2b.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Adding activities is coming in 3.2b')),
-    );
-  }
+  void _addActivity(int day) =>
+      showAddActivitySheet(context, trip: widget.trip, day: day);
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +103,7 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
           ? FloatingActionButton.extended(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        onPressed: _addActivity,
+        onPressed: () => _addActivity(day),
         icon: const Icon(Icons.add),
         label: const Text('Add activity'),
       )
@@ -146,7 +143,7 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
             data: (list) => list.isEmpty
                 ? [
               SliverToBoxAdapter(
-                child: _EmptyDay(onAdd: _addActivity),
+                child: _EmptyDay(onAdd: () => _addActivity(day)),
               ),
             ]
                 : [
@@ -158,7 +155,7 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
                     timeLabel: formatActivityTime(list[index].minutes),
                     isFirst: index == 0,
                     isLast: index == list.length - 1,
-                    child: _ActivityCard(activity: list[index]),
+                    child: _ActivityCard(tripId: trip.id, activity: list[index]),
                   ),
                 ),
               ),
@@ -479,8 +476,9 @@ class _DayChips extends StatelessWidget {
 /// One activity on the timeline: thumbnail (if from an experience),
 /// title, and the note or "No time set".
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({required this.activity});
+  const _ActivityCard({required this.tripId, required this.activity});
 
+  final String tripId;
   final Activity activity;
 
   @override
@@ -496,9 +494,9 @@ class _ActivityCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          // Opens the edit form in 3.2b.
-        },
+        // Tap to edit (Delete is inside the edit form).
+        onTap: () =>
+            context.push('/trips/$tripId/activities/${activity.id}/edit'),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
