@@ -158,7 +158,10 @@ class FakeActivityRepository implements ActivityRepository {
 /// Stands in for the saved subcollection. Unlike the other fakes it sends a
 /// new list after every change, so hearts update live like with Firestore.
 class FakeSavedRepository implements SavedRepository {
-  final items = <SavedItem>[];
+  FakeSavedRepository([List<SavedItem> initial = const []])
+      : items = List.of(initial);
+
+  final List<SavedItem> items;
   final _changes = StreamController<List<SavedItem>>.broadcast();
 
   @override
@@ -375,4 +378,61 @@ void main() {
         await tester.pumpAndSettle();
         expect(saved.items, isEmpty);
       });
+
+  group('Saved tab', () {
+    const user =
+        AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test');
+
+    testWidgets('shows the empty state when nothing is saved', (tester) async {
+      await pumpApp(tester, user);
+
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing saved yet'), findsOneWidget);
+      expect(find.text('Explore hidden gems'), findsOneWidget);
+    });
+
+    testWidgets('lists saved items and filters them', (tester) async {
+      final saved = FakeSavedRepository([
+        SavedItem.fromExperience(sampleDestination, sampleExperience),
+        SavedItem.fromDestination(sampleDestination),
+      ]);
+      await pumpApp(tester, user, saved: saved);
+
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('Narangala'), findsOneWidget); // destination row
+      expect(find.text('Summit sunrise hike'), findsOneWidget);
+      expect(find.text('Experience · Narangala'), findsOneWidget);
+
+      // Experiences filter: the destination row disappears.
+      await tester.tap(find.text('Experiences (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Narangala'), findsNothing);
+      expect(find.text('Summit sunrise hike'), findsOneWidget);
+    });
+
+    testWidgets('unsaving shows Undo, which puts the item back',
+        (tester) async {
+      final saved =
+          FakeSavedRepository([SavedItem.fromDestination(sampleDestination)]);
+      await pumpApp(tester, user, saved: saved);
+
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Remove from saved'));
+      await tester.pumpAndSettle();
+      expect(saved.items, isEmpty);
+      expect(find.text('Removed from Saved'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(saved.items.single.id, 'destination_narangala');
+      expect(find.text('Narangala'), findsOneWidget);
+    });
+  });
 }
