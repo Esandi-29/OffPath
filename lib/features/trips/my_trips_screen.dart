@@ -163,14 +163,22 @@ class _UpcomingTripCard extends StatelessWidget {
   }
 }
 
+/// Saves the "Did you go?" answer (offline-safe, like the other writes).
+void _setVisited(WidgetRef ref, Trip trip, bool visited) {
+  final uid = ref.read(authStateProvider).value?.uid;
+  if (uid == null) return;
+  ref.read(tripRepositoryProvider).setVisited(uid, trip.id, visited);
+}
+
 /// Compact row for a trip that has ended. Tapping it opens Trip details.
-class _PastTripCard extends StatelessWidget {
+/// Until it's answered, it also asks "Did you go?" (mockup 05).
+class _PastTripCard extends ConsumerWidget {
   const _PastTripCard({required this.trip});
 
   final Trip trip;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -178,53 +186,83 @@ class _PastTripCard extends StatelessWidget {
       color: scheme.surface,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/trips/${trip.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: 76,
-                  height: 76,
-                  child: NetworkPhoto(url: trip.photoUrl),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TripStatusChip(trip: trip, today: DateTime.now()),
-                    const SizedBox(height: 6),
-                    Text(
-                      trip.title,
-                      style: text.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => context.push('/trips/${trip.id}'),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: 76,
+                      height: 76,
+                      child: NetworkPhoto(url: trip.photoUrl),
                     ),
-                    const SizedBox(height: 4),
-                    _IconLine(
-                      icon: Icons.place_outlined,
-                      text: '${trip.place} · ${formatTripMonth(trip.startDate)}',
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TripStatusChip(trip: trip, today: DateTime.now()),
+                        const SizedBox(height: 6),
+                        Text(
+                          trip.title,
+                          style: text.titleMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        _IconLine(
+                          icon: Icons.place_outlined,
+                          text: '${trip.place} · ${formatTripMonth(trip.startDate)}',
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  _TripMenu(trip: trip),
+                ],
               ),
-              _TripMenu(trip: trip),
-            ],
+            ),
           ),
-        ),
+          // null = not answered yet. After Yes or No this row disappears
+          // and the chip shows Visited or Past.
+          if (trip.visited == null) ...[
+            Divider(height: 1, color: scheme.outlineVariant),
+            Container(
+              color: scheme.primary.withValues(alpha: 0.04),
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('Did you go?', style: text.titleSmall),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _setVisited(ref, trip, false),
+                    child: const Text('No'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => _setVisited(ref, trip, true),
+                    child: const Text('Yes'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-enum _TripAction { edit, delete }
+enum _TripAction { edit, markVisited, markNotVisited, delete }
 
-/// The ⋮ menu on a trip card: Edit, or Delete (with a confirmation).
+/// The ⋮ menu on a trip card: Edit, Delete (with a confirmation) and, for
+/// past trips, Mark as visited / not visited to change the answer.
 class _TripMenu extends ConsumerWidget {
   const _TripMenu({required this.trip, this.onPhoto = false});
 
@@ -267,6 +305,7 @@ class _TripMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final isPast = trip.statusOn(DateTime.now()) == TripStatus.past;
     return PopupMenuButton<_TripAction>(
       tooltip: 'Trip options',
       icon: Icon(
@@ -282,12 +321,16 @@ class _TripMenu extends ConsumerWidget {
         switch (action) {
           case _TripAction.edit:
             context.push('/trips/${trip.id}/edit');
+          case _TripAction.markVisited:
+            _setVisited(ref, trip, true);
+          case _TripAction.markNotVisited:
+            _setVisited(ref, trip, false);
           case _TripAction.delete:
             _confirmDelete(context, ref);
         }
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(
+      itemBuilder: (context) => [
+        const PopupMenuItem(
           value: _TripAction.edit,
           child: ListTile(
             leading: Icon(Icons.edit_outlined),
@@ -295,7 +338,25 @@ class _TripMenu extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
           ),
         ),
-        PopupMenuItem(
+        if (isPast && trip.visited != true)
+          const PopupMenuItem(
+            value: _TripAction.markVisited,
+            child: ListTile(
+              leading: Icon(Icons.check_circle_outline),
+              title: Text('Mark as visited'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        if (isPast && trip.visited == true)
+          const PopupMenuItem(
+            value: _TripAction.markNotVisited,
+            child: ListTile(
+              leading: Icon(Icons.remove_circle_outline),
+              title: Text('Mark as not visited'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        const PopupMenuItem(
           value: _TripAction.delete,
           child: ListTile(
             leading: Icon(Icons.delete_outline),
