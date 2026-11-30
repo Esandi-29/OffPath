@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offpath/app.dart';
@@ -7,14 +9,17 @@ import 'package:offpath/data/models/app_user.dart';
 import 'package:offpath/data/models/destination.dart';
 import 'package:offpath/data/models/experience.dart';
 import 'package:offpath/data/models/photo.dart';
+import 'package:offpath/data/models/saved_item.dart';
 import 'package:offpath/data/models/trip.dart';
 import 'package:offpath/data/repositories/activity_repository.dart';
 import 'package:offpath/data/repositories/auth_repository.dart';
 import 'package:offpath/data/repositories/destination_repository.dart';
+import 'package:offpath/data/repositories/saved_repository.dart';
 import 'package:offpath/data/repositories/trip_repository.dart';
 import 'package:offpath/features/auth/auth_providers.dart';
 import 'package:offpath/features/destination/destination_providers.dart';
 import 'package:offpath/features/itinerary/activity_providers.dart';
+import 'package:offpath/features/saved/saved_providers.dart';
 import 'package:offpath/features/trips/trip_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -150,7 +155,36 @@ class FakeActivityRepository implements ActivityRepository {
       activities.removeWhere((activity) => activity.id == activityId);
 }
 
-Future<void> pumpApp(WidgetTester tester, AppUser? user) async {
+/// Stands in for the saved subcollection. Unlike the other fakes it sends a
+/// new list after every change, so hearts update live like with Firestore.
+class FakeSavedRepository implements SavedRepository {
+  final items = <SavedItem>[];
+  final _changes = StreamController<List<SavedItem>>.broadcast();
+
+  @override
+  Stream<List<SavedItem>> watchSaved(String uid) async* {
+    yield List.of(items);
+    yield* _changes.stream;
+  }
+
+  @override
+  void save(String uid, SavedItem item) {
+    items.insert(0, item); // newest first
+    _changes.add(List.of(items));
+  }
+
+  @override
+  void remove(String uid, String itemId) {
+    items.removeWhere((item) => item.id == itemId);
+    _changes.add(List.of(items));
+  }
+}
+
+Future<void> pumpApp(
+    WidgetTester tester,
+    AppUser? user, {
+      FakeSavedRepository? saved,
+    }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -160,6 +194,8 @@ Future<void> pumpApp(WidgetTester tester, AppUser? user) async {
         tripRepositoryProvider.overrideWithValue(FakeTripRepository()),
         activityRepositoryProvider
             .overrideWithValue(FakeActivityRepository()),
+        savedRepositoryProvider
+            .overrideWithValue(saved ?? FakeSavedRepository()),
       ],
       child: const OffPathApp(),
     ),
@@ -317,5 +353,26 @@ void main() {
         // The form shows the linked experience and uses its title.
         expect(find.text('LINKED EXPERIENCE'), findsOneWidget);
         expect(find.text('Summit sunrise hike'), findsWidgets);
+      });
+
+  testWidgets('Tapping the heart saves and unsaves a destination',
+          (tester) async {
+        final saved = FakeSavedRepository();
+        await pumpApp(
+          tester,
+          const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+          saved: saved,
+        );
+
+        // Heart on the featured Narangala card.
+        await tester.tap(find.byTooltip('Save').first);
+        await tester.pumpAndSettle();
+        expect(saved.items.single.id, 'destination_narangala');
+        expect(find.byTooltip('Remove from saved'), findsWidgets);
+
+        // Tap again: removed.
+        await tester.tap(find.byTooltip('Remove from saved').first);
+        await tester.pumpAndSettle();
+        expect(saved.items, isEmpty);
       });
 }
