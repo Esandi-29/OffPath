@@ -59,6 +59,15 @@ class FirestoreTripRepository implements TripRepository {
     }).catchError(_logError);
   }
 
+  // Only the one field changes, so nothing else in the trip is overwritten.
+  @override
+  void setVisited(String uid, String tripId, bool visited) {
+    _trips(uid).doc(tripId).update({
+      'visited': visited,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }).catchError(_logError);
+  }
+
   static void _logError(Object error) =>
       debugPrint('Trip write failed: $error');
 }

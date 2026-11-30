@@ -31,6 +31,20 @@ class Trip {
   final String notes;
   final bool? visited; // null = "Did you go?" not answered yet
 
+  /// The same trip with a new "Did you go?" answer.
+  Trip withVisited(bool? value) => Trip(
+    id: id,
+    title: title,
+    destinationId: destinationId,
+    destinationName: destinationName,
+    country: country,
+    photoUrl: photoUrl,
+    startDate: startDate,
+    endDate: endDate,
+    notes: notes,
+    visited: value,
+  );
+
   /// "Narangala, Sri Lanka"
   String get place =>
       country.isEmpty ? destinationName : '$destinationName, $country';

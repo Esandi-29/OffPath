@@ -12,6 +12,9 @@ abstract class TripRepository {
   /// Saves changes to an existing trip.
   void updateTrip(String uid, Trip trip);
 
+  /// Saves the "Did you go?" answer for a past trip.
+  void setVisited(String uid, String tripId, bool visited);
+
   /// Deletes a trip.
   void deleteTrip(String uid, String tripId);
 }
