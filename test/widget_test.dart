@@ -2,16 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offpath/app.dart';
 import 'package:offpath/core/widgets/destination_card.dart';
+import 'package:offpath/data/models/activity.dart';
 import 'package:offpath/data/models/app_user.dart';
 import 'package:offpath/data/models/destination.dart';
 import 'package:offpath/data/models/experience.dart';
 import 'package:offpath/data/models/photo.dart';
 import 'package:offpath/data/models/trip.dart';
+import 'package:offpath/data/repositories/activity_repository.dart';
 import 'package:offpath/data/repositories/auth_repository.dart';
 import 'package:offpath/data/repositories/destination_repository.dart';
 import 'package:offpath/data/repositories/trip_repository.dart';
 import 'package:offpath/features/auth/auth_providers.dart';
 import 'package:offpath/features/destination/destination_providers.dart';
+import 'package:offpath/features/itinerary/activity_providers.dart';
 import 'package:offpath/features/trips/trip_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -125,6 +128,28 @@ class FakeTripRepository implements TripRepository {
       trips.removeWhere((trip) => trip.id == tripId);
 }
 
+/// Stands in for the activities subcollection: every trip starts empty.
+class FakeActivityRepository implements ActivityRepository {
+  final activities = <Activity>[];
+
+  @override
+  Stream<List<Activity>> watchActivities(String uid, String tripId) =>
+      Stream.value(activities);
+
+  @override
+  String addActivity(String uid, String tripId, Activity activity) {
+    activities.add(activity);
+    return 'new-activity';
+  }
+
+  @override
+  void updateActivity(String uid, String tripId, Activity activity) {}
+
+  @override
+  void deleteActivity(String uid, String tripId, String activityId) =>
+      activities.removeWhere((activity) => activity.id == activityId);
+}
+
 Future<void> pumpApp(WidgetTester tester, AppUser? user) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -133,6 +158,8 @@ Future<void> pumpApp(WidgetTester tester, AppUser? user) async {
         destinationRepositoryProvider
             .overrideWithValue(FakeDestinationRepository()),
         tripRepositoryProvider.overrideWithValue(FakeTripRepository()),
+        activityRepositoryProvider
+            .overrideWithValue(FakeActivityRepository()),
       ],
       child: const OffPathApp(),
     ),
@@ -239,5 +266,56 @@ void main() {
         expect(find.text('Please enter a trip name.'), findsOneWidget);
         expect(find.text('Choose your trip dates.'), findsOneWidget);
         expect(find.text('New trip'), findsOneWidget);
+      });
+
+  /// Signs in, then opens Profile → My trips → Hill escape.
+  Future<void> openSampleTrip(WidgetTester tester) async {
+    await pumpApp(
+      tester,
+      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+    );
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My trips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hill escape'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('A custom activity needs a title', (tester) async {
+    await openSampleTrip(tester);
+
+    // Trip details opens on Day 1, which has nothing planned yet.
+    expect(find.text('Nothing planned for this day'), findsOneWidget);
+    await tester.tap(find.text('Add activity'));
+    await tester.pumpAndSettle();
+
+    // The sheet offers both ways to add.
+    expect(find.text('From experiences'), findsOneWidget);
+    await tester.tap(find.text('Custom activity'));
+    await tester.pumpAndSettle();
+
+    // Saving an empty form shows the error and stays open.
+    expect(find.text('New activity'), findsOneWidget);
+    await tester.tap(find.text('Save activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter an activity title.'), findsOneWidget);
+  });
+
+  testWidgets('Picking an experience fills in the activity form',
+          (tester) async {
+        await openSampleTrip(tester);
+        await tester.tap(find.text('Add activity'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('From experiences'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Choose an experience'), findsOneWidget);
+        await tester.tap(find.text('Summit sunrise hike'));
+        await tester.pumpAndSettle();
+
+        // The form shows the linked experience and uses its title.
+        expect(find.text('LINKED EXPERIENCE'), findsOneWidget);
+        expect(find.text('Summit sunrise hike'), findsWidgets);
       });
 }
