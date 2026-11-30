@@ -62,6 +62,26 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() => _auth.signOut();
 
+  @override
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final trimmed = name.trim();
+    try {
+      await user.updateDisplayName(trimmed);
+      // reload() makes userChanges() send the new name to the app.
+      await user.reload();
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_messageFor(e));
+    }
+    // Keep users/{uid} in step. Not awaited, like the other Firestore writes.
+    _db
+        .collection('users')
+        .doc(user.uid)
+        .set({'displayName': trimmed}, SetOptions(merge: true))
+        .catchError((Object e) => debugPrint('Could not save name: $e'));
+  }
+
   /// Creates users/{uid} the first time this account is seen.
   /// A failure here must not block sign-in, so it is only logged.
   Future<void> _ensureProfile(User user, {String? name}) async {

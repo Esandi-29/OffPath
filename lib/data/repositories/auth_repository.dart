@@ -17,6 +17,9 @@ abstract class AuthRepository {
   });
 
   Future<void> signOut();
+
+  /// Changes the signed-in user's display name (needs a connection).
+  Future<void> updateDisplayName(String name);
 }
 
 /// An auth error with a message that is safe to show to the user.
