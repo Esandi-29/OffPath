@@ -9,6 +9,8 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/network_photo.dart';
 import '../../data/models/destination.dart';
 import '../../data/models/experience.dart';
+import '../../data/models/saved_item.dart';
+import '../saved/save_heart_button.dart';
 import 'destination_providers.dart';
 
 /// Destination Details: a large header photo, then Overview and
@@ -79,6 +81,15 @@ class _DetailsView extends StatelessWidget {
                 forceElevated: innerBoxIsScrolled,
                 automaticallyImplyLeading: false,
                 leading: const _BackCircleButton(),
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: SaveHeartButton(
+                      item: SavedItem.fromDestination(destination),
+                      onDark: true,
+                    ),
+                  ),
+                ],
                 flexibleSpace: FlexibleSpaceBar(
                   collapseMode: CollapseMode.parallax,
                   background: _HeaderPhoto(destination: destination),
@@ -98,7 +109,7 @@ class _DetailsView extends StatelessWidget {
           body: TabBarView(
             children: [
               _OverviewTab(destination: destination),
-              _ExperiencesTab(destinationId: destination.id),
+              _ExperiencesTab(destination: destination),
             ],
           ),
         ),
@@ -375,13 +386,13 @@ class _TravelInfoCard extends StatelessWidget {
 
 /// Experiences tab: the destination's activities, live from Firestore.
 class _ExperiencesTab extends ConsumerWidget {
-  const _ExperiencesTab({required this.destinationId});
+  const _ExperiencesTab({required this.destination});
 
-  final String destinationId;
+  final Destination destination;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final experiences = ref.watch(experiencesProvider(destinationId));
+    final experiences = ref.watch(experiencesProvider(destination.id));
 
     return CustomScrollView(
       key: const PageStorageKey('experiences'),
@@ -405,7 +416,7 @@ class _ExperiencesTab extends ConsumerWidget {
                 message: 'Check your connection and try again.',
                 actionLabel: 'Try again',
                 onAction: () =>
-                    ref.invalidate(experiencesProvider(destinationId)),
+                    ref.invalidate(experiencesProvider(destination.id)),
               ),
             ),
           ],
@@ -428,7 +439,10 @@ class _ExperiencesTab extends ConsumerWidget {
                 separatorBuilder: (context, index) =>
                 const SizedBox(height: 16),
                 itemBuilder: (context, index) =>
-                    _ExperienceCard(experience: list[index]),
+                    _ExperienceCard(
+                      destination: destination,
+                      experience: list[index],
+                    ),
               ),
             ),
           ],
@@ -438,10 +452,11 @@ class _ExperiencesTab extends ConsumerWidget {
   }
 }
 
-/// One experience: photo + credit, title, category, duration, description.
+/// One experience: photo (with save heart) + credit, title, category, duration, description.
 class _ExperienceCard extends StatelessWidget {
-  const _ExperienceCard({required this.experience});
+  const _ExperienceCard({required this.destination, required this.experience});
 
+  final Destination destination; // needed to save the experience
   final Experience experience;
 
   @override
@@ -460,7 +475,19 @@ class _ExperienceCard extends StatelessWidget {
         children: [
           AspectRatio(
             aspectRatio: 16 / 9,
-            child: NetworkPhoto(url: experience.photo.url),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                NetworkPhoto(url: experience.photo.url),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: SaveHeartButton(
+                    item: SavedItem.fromExperience(destination, experience),
+                  ),
+                ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),

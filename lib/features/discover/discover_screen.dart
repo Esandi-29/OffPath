@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/collection_tile.dart';
-import '../../core/widgets/destination_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../data/models/destination.dart';
 import '../auth/auth_providers.dart';
 import '../destination/destination_providers.dart';
+import '../saved/saved_destination_card.dart';
 import '../../core/widgets/message_view.dart';
 
 /// Home screen: greeting, search entry, featured gems, collections and the
@@ -130,10 +130,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               final destination = featured[index];
               return SizedBox(
                 width: 280,
-                child: DestinationCard(
-                  name: destination.name,
-                  country: destination.country,
-                  imageUrl: destination.photo.url,
+                child: SavedDestinationCard(
+                  destination: destination,
                   height: 220,
                   showHiddenGemBadge: true,
                   onTap: () => _open(destination),
@@ -196,10 +194,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               for (final destination in filtered)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
-                  child: DestinationCard(
-                    name: destination.name,
-                    country: destination.country,
-                    imageUrl: destination.photo.url,
+                  child: SavedDestinationCard(
+                    destination: destination,
                     onTap: () => _open(destination),
                   ),
                 ),

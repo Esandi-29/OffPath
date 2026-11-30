@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/category_chip.dart';
-import '../../core/widgets/destination_card.dart';
 import '../../core/widgets/message_view.dart';
 import '../destination/destination_providers.dart';
+import '../saved/saved_destination_card.dart';
 import 'destination_search.dart';
 
 /// Search and filter all destinations.
@@ -131,10 +131,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       );
                     }
                     final destination = results[index - 1];
-                    return DestinationCard(
-                      name: destination.name,
-                      country: destination.country,
-                      imageUrl: destination.photo.url,
+                    return SavedDestinationCard(
+                      destination: destination,
                       height: 180,
                       showHiddenGemBadge: destination.featured,
                       onTap: () =>
