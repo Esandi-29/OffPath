@@ -105,6 +105,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => DestinationDetailsScreen(
           destinationId: state.pathParameters['id']!,
+          initialTab:
+              state.uri.queryParameters['tab'] == 'experiences' ? 1 : 0,
         ),
       ),
 

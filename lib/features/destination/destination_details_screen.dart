@@ -14,11 +14,17 @@ import '../saved/save_heart_button.dart';
 import 'destination_providers.dart';
 
 /// Destination Details: a large header photo, then Overview and
-/// Experiences tabs. Opened from any card with context.push('/destination/<id>').
+/// Experiences tabs. Opened from any card with context.push('/destination/<id>');
+/// '?tab=experiences' opens it on the Experiences tab (used by Saved).
 class DestinationDetailsScreen extends ConsumerWidget {
-  const DestinationDetailsScreen({super.key, required this.destinationId});
+  const DestinationDetailsScreen({
+    super.key,
+    required this.destinationId,
+    this.initialTab = 0,
+  });
 
   final String destinationId;
+  final int initialTab; // 0 = Overview, 1 = Experiences
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +54,7 @@ class DestinationDetailsScreen extends ConsumerWidget {
           message: 'It may have been removed. Go back to keep exploring.',
         ),
       )
-          : _DetailsView(destination: destination),
+          : _DetailsView(destination: destination, initialTab: initialTab),
     );
   }
 }
@@ -56,9 +62,10 @@ class DestinationDetailsScreen extends ConsumerWidget {
 /// The loaded screen. NestedScrollView lets the photo header collapse
 /// while each tab keeps its own scroll position.
 class _DetailsView extends StatelessWidget {
-  const _DetailsView({required this.destination});
+  const _DetailsView({required this.destination, required this.initialTab});
 
   final Destination destination;
+  final int initialTab;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +73,7 @@ class _DetailsView extends StatelessWidget {
 
     return DefaultTabController(
       length: 2,
+      initialIndex: initialTab,
       child: Scaffold(
         bottomNavigationBar: _AddToTripBar(destinationId: destination.id),
         body: NestedScrollView(
