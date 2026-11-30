@@ -117,16 +117,27 @@ final sampleTrip = Trip(
   endDate: DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 16)),
 );
 
-/// Stands in for Firestore trips in tests: keeps them in a list.
+/// Stands in for Firestore trips in tests: keeps them in a list and sends
+/// the new list after every change, like Firestore snapshots.
 class FakeTripRepository implements TripRepository {
-  final trips = <Trip>[sampleTrip];
+  FakeTripRepository([List<Trip>? initial])
+      : trips = List.of(initial ?? [sampleTrip]);
+
+  final List<Trip> trips;
+  final _changes = StreamController<List<Trip>>.broadcast();
+
+  void _changed() => _changes.add(List.of(trips));
 
   @override
-  Stream<List<Trip>> watchTrips(String uid) => Stream.value(trips);
+  Stream<List<Trip>> watchTrips(String uid) async* {
+    yield List.of(trips);
+    yield* _changes.stream;
+  }
 
   @override
   String addTrip(String uid, Trip trip) {
     trips.add(trip);
+    _changed();
     return 'new-trip';
   }
 
@@ -134,8 +145,17 @@ class FakeTripRepository implements TripRepository {
   void updateTrip(String uid, Trip trip) {}
 
   @override
-  void deleteTrip(String uid, String tripId) =>
-      trips.removeWhere((trip) => trip.id == tripId);
+  void setVisited(String uid, String tripId, bool visited) {
+    final index = trips.indexWhere((trip) => trip.id == tripId);
+    trips[index] = trips[index].withVisited(visited);
+    _changed();
+  }
+
+  @override
+  void deleteTrip(String uid, String tripId) {
+    trips.removeWhere((trip) => trip.id == tripId);
+    _changed();
+  }
 }
 
 /// Stands in for the activities subcollection: every trip starts empty.
@@ -193,6 +213,7 @@ Future<void> pumpApp(
     AppUser? user, {
       FakeSavedRepository? saved,
       FakeAuthRepository? auth,
+      FakeTripRepository? trips,
     }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -201,7 +222,8 @@ Future<void> pumpApp(
             .overrideWithValue(auth ?? FakeAuthRepository(user)),
         destinationRepositoryProvider
             .overrideWithValue(FakeDestinationRepository()),
-        tripRepositoryProvider.overrideWithValue(FakeTripRepository()),
+        tripRepositoryProvider
+            .overrideWithValue(trips ?? FakeTripRepository()),
         activityRepositoryProvider
             .overrideWithValue(FakeActivityRepository()),
         savedRepositoryProvider
@@ -487,5 +509,42 @@ void main() {
       expect(auth.updatedName, 'Esandi');
       expect(find.text('Name updated'), findsOneWidget);
     });
+  });
+
+  testWidgets('Answering "Did you go?" marks a past trip as visited',
+      (tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final pastTrip = Trip(
+      id: 'old-town',
+      title: 'Old town walk',
+      destinationId: 'narangala',
+      destinationName: 'Narangala',
+      country: 'Sri Lanka',
+      photoUrl: '',
+      startDate: today.subtract(const Duration(days: 20)),
+      endDate: today.subtract(const Duration(days: 17)),
+    );
+    final trips = FakeTripRepository([pastTrip]);
+    await pumpApp(
+      tester,
+      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+      trips: trips,
+    );
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My trips'));
+    await tester.pumpAndSettle();
+
+    // Not answered yet: the question shows.
+    expect(find.text('Did you go?'), findsOneWidget);
+
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+
+    expect(trips.trips.single.visited, isTrue);
+    expect(find.text('Visited'), findsOneWidget); // the chip
+    expect(find.text('Did you go?'), findsNothing);
   });
 }

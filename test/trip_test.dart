@@ -105,4 +105,15 @@ void main() {
           'Notes must be 500 characters or fewer.');
     });
   });
+
+  test('withVisited changes only the answer', () {
+    final trip = tripOn(DateTime(2026, 10, 1), DateTime(2026, 10, 3));
+    expect(trip.visited, isNull); // not answered yet
+
+    final visited = trip.withVisited(true);
+    expect(visited.visited, isTrue);
+    expect(visited.id, trip.id);
+    expect(visited.title, trip.title);
+    expect(visited.startDate, trip.startDate);
+  });
 }
