@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offpath/app.dart';
@@ -104,6 +105,13 @@ class FakeDestinationRepository implements DestinationRepository {
   @override
   Stream<List<Experience>> watchExperiences(String destinationId) =>
       Stream.value(const [sampleExperience]);
+}
+
+/// Every load fails, as if Firestore couldn't be reached and nothing was cached.
+class FailingDestinationRepository extends FakeDestinationRepository {
+  @override
+  Stream<List<Destination>> watchAll() => Stream.error(
+      FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
 }
 
 /// A trip 10 days from now, so it always shows under Upcoming.
@@ -215,14 +223,17 @@ Future<void> pumpApp(
       FakeSavedRepository? saved,
       FakeAuthRepository? auth,
       FakeTripRepository? trips,
+      DestinationRepository? destinations,
     }) async {
   await tester.pumpWidget(
     ProviderScope(
+      // No automatic retries in tests, so an error stays on screen.
+      retry: (retryCount, error) => null,
       overrides: [
         authRepositoryProvider
             .overrideWithValue(auth ?? FakeAuthRepository(user)),
         destinationRepositoryProvider
-            .overrideWithValue(FakeDestinationRepository()),
+            .overrideWithValue(destinations ?? FakeDestinationRepository()),
         tripRepositoryProvider
             .overrideWithValue(trips ?? FakeTripRepository()),
         activityRepositoryProvider
@@ -549,5 +560,17 @@ void main() {
     expect(trips.trips.single.visited, isTrue);
     expect(find.text('Visited'), findsOneWidget); // the chip
     expect(find.text('Did you go?'), findsNothing);
+  });
+
+  testWidgets('Discover shows an error with Try again when loading fails',
+      (tester) async {
+    await pumpApp(
+      tester,
+      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+      destinations: FailingDestinationRepository(),
+    );
+
+    expect(find.text("Couldn't load destinations"), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }
