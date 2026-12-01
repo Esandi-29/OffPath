@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offpath/app.dart';
+import 'package:offpath/core/network/connectivity_providers.dart';
 import 'package:offpath/core/widgets/destination_card.dart';
 import 'package:offpath/data/models/activity.dart';
 import 'package:offpath/data/models/app_user.dart';
@@ -228,6 +229,8 @@ Future<void> pumpApp(
             .overrideWithValue(FakeActivityRepository()),
         savedRepositoryProvider
             .overrideWithValue(saved ?? FakeSavedRepository()),
+        // Always online in these tests (no real network plugin here).
+        isOnlineProvider.overrideWith((ref) => Stream.value(true)),
       ],
       child: const OffPathApp(),
     ),
