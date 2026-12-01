@@ -138,7 +138,7 @@ class _SuggestionRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: null, // opens the details screen (added in 4.1c)
+        onTap: () => context.push('/suggestions/${suggestion.id}'),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(

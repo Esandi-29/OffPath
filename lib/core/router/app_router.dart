@@ -20,6 +20,7 @@ import '../../features/itinerary/activity_form_screen.dart';
 import '../../features/itinerary/choose_experience_screen.dart';
 import '../../features/suggestions/my_suggestions_screen.dart';
 import '../../features/suggestions/suggestion_form_screen.dart';
+import '../../features/suggestions/suggestion_details_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -188,6 +189,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/suggestions/:id/edit',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => SuggestionFormScreen(
+          suggestionId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/suggestions/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => SuggestionDetailsScreen(
           suggestionId: state.pathParameters['id']!,
         ),
       ),
