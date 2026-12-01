@@ -15,6 +15,20 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == 'FgWyArCPkrhc9RuNCJ2HCbdgSsh1';
     }
 
+    // A suggestion's own fields: required, the right type and size.
+    function validSuggestion() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['placeName', 'country', 'category', 'description',
+                               'whySpecial', 'photoLink', 'status', 'reviewNote',
+                               'sentAt', 'updatedAt'])
+        && d.placeName is string && d.placeName.size() > 0 && d.placeName.size() <= 60
+        && d.country is string && d.country.size() > 0 && d.country.size() <= 40
+        && d.category in ['nature', 'culture', 'food', 'adventure']
+        && d.description is string && d.description.size() > 0 && d.description.size() <= 500
+        && d.whySpecial is string && d.whySpecial.size() > 0 && d.whySpecial.size() <= 500
+        && d.photoLink is string && d.photoLink.size() <= 300;
+    }
+
     // Curated content: readable by any signed-in user, writable only by the admin.
     match /destinations/{destinationId} {
       allow read: if signedIn();
@@ -26,12 +40,36 @@ service cloud.firestore {
       }
     }
 
-    // Each user's own data: profile, and later trips, saved items, suggestions.
+    // Each user's own data. Only the owner can read or write it.
     match /users/{uid} {
       allow read, write: if isOwner(uid);
 
-      match /{subcollection=**} {
+      // Trips and their activities.
+      match /trips/{document=**} {
         allow read, write: if isOwner(uid);
+      }
+
+      match /saved/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Suggestions: the user creates them as pending and can edit them
+      // only while pending. Status and the team's note are set in the
+      // console (which isn't limited by these rules), never by the app.
+      match /suggestions/{suggestionId} {
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validSuggestion()
+          && request.resource.data.status == 'pending'
+          && !('reviewNote' in request.resource.data);
+
+        allow update: if isOwner(uid)
+          && resource.data.status == 'pending'
+          && validSuggestion()
+          && request.resource.data.status == 'pending'
+          && request.resource.data.get('reviewNote', null)
+             == resource.data.get('reviewNote', null);
       }
     }
 
