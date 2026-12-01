@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 
+import '../../core/errors/write_errors.dart';
 import '../models/saved_item.dart';
 import 'saved_repository.dart';
 
@@ -33,6 +33,6 @@ class FirestoreSavedRepository implements SavedRepository {
     _saved(uid).doc(itemId).delete().catchError(_logError);
   }
 
-  static void _logError(Object error) =>
-      debugPrint('Saved write failed: $error');
+  // Shown to the user as a snackbar (see WriteErrors).
+  static void _logError(Object error) => WriteErrors.report(error);
 }

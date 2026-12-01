@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 
+import '../../core/errors/write_errors.dart';
 import '../models/trip.dart';
 import 'trip_repository.dart';
 
@@ -68,6 +68,6 @@ class FirestoreTripRepository implements TripRepository {
     }).catchError(_logError);
   }
 
-  static void _logError(Object error) =>
-      debugPrint('Trip write failed: $error');
+  // Shown to the user as a snackbar (see WriteErrors).
+  static void _logError(Object error) => WriteErrors.report(error);
 }
