@@ -72,6 +72,7 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
   late String? _category = widget.existing?.category;
 
   bool get _editing => widget.existing != null;
+  bool _submitted = false; // after the first Send, errors update as you type
 
   @override
   void dispose() {
@@ -83,6 +84,7 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
   }
 
   void _send() {
+    setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
     final uid = ref.read(authStateProvider).value?.uid;
     if (uid == null) return;
@@ -132,6 +134,9 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: _submitted
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
