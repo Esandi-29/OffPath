@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/errors/write_errors.dart';
 import '../../core/theme/offpath_colors.dart';
+import '../../data/firebase_providers.dart';
 import '../../data/seed/destination_seeder.dart';
 import '../../data/seed/sample_trips.dart';
 import '../auth/auth_controller.dart';
@@ -45,6 +47,17 @@ class ProfileScreen extends ConsumerWidget {
     messenger.showSnackBar(
       SnackBar(content: Text('Added $count sample trips.')),
     );
+  }
+
+  /// Debug only: normal users may not write destinations (security rules),
+  /// so this write is rejected by the server and the error snackbar shows.
+  void _testWriteError(WidgetRef ref) {
+    ref
+        .read(firestoreProvider)
+        .collection('destinations')
+        .doc('write-error-test')
+        .set({'name': 'Should be rejected'})
+        .catchError(WriteErrors.report);
   }
 
   @override
@@ -138,6 +151,12 @@ class ProfileScreen extends ConsumerWidget {
               onPressed: () => _addSampleTrips(context, ref),
               icon: const Icon(Icons.luggage_outlined),
               label: const Text('Add sample trips'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _testWriteError(ref),
+              icon: const Icon(Icons.error_outline),
+              label: const Text('Test a rejected write'),
             ),
           ],
         ],
