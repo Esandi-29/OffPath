@@ -24,6 +24,9 @@ import 'package:offpath/features/itinerary/activity_providers.dart';
 import 'package:offpath/features/saved/saved_providers.dart';
 import 'package:offpath/features/trips/trip_providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:offpath/data/models/suggestion.dart';
+import 'package:offpath/data/repositories/suggestion_repository.dart';
+import 'package:offpath/features/suggestions/suggestion_providers.dart';
 
 /// Stands in for Firebase Auth in tests: always signed in as [user] (or signed out).
 class FakeAuthRepository implements AuthRepository {
@@ -217,6 +220,65 @@ class FakeSavedRepository implements SavedRepository {
   }
 }
 
+/// Stands in for the suggestions subcollection, live like the saved fake.
+class FakeSuggestionRepository implements SuggestionRepository {
+  FakeSuggestionRepository([List<Suggestion> initial = const []])
+      : items = List.of(initial);
+
+  final List<Suggestion> items;
+  final _changes = StreamController<List<Suggestion>>.broadcast();
+
+  void _changed() => _changes.add(List.of(items));
+
+  @override
+  Stream<List<Suggestion>> watchSuggestions(String uid) async* {
+    yield List.of(items);
+    yield* _changes.stream;
+  }
+
+  @override
+  String addSuggestion(String uid, Suggestion suggestion) {
+    items.insert(0, suggestion); // newest first
+    _changed();
+    return 'new-suggestion';
+  }
+
+  @override
+  void updateSuggestion(String uid, Suggestion suggestion) {
+    final index = items.indexWhere((s) => s.id == suggestion.id);
+    if (index != -1) items[index] = suggestion;
+    _changed();
+  }
+
+  @override
+  void deleteSuggestion(String uid, String suggestionId) {
+    items.removeWhere((s) => s.id == suggestionId);
+    _changed();
+  }
+}
+
+final pendingSuggestion = Suggestion(
+  id: 'ella',
+  placeName: 'Ella Rock trail',
+  country: 'Sri Lanka',
+  category: 'nature',
+  description: 'A hike through tea fields to a cliff-top view.',
+  whySpecial: "Most visitors stop at Little Adam's Peak.",
+  sentAt: DateTime(2026, 12, 1),
+);
+
+final addedSuggestion = Suggestion(
+  id: 'berat',
+  placeName: 'Berat old town',
+  country: 'Albania',
+  category: 'culture',
+  description: 'Ottoman houses stacked up the hillside.',
+  whySpecial: "Far fewer visitors than Albania's coast.",
+  status: SuggestionStatus.added,
+  reviewNote: 'Thanks! Berat old town is now live on Discover.',
+  sentAt: DateTime(2026, 11, 18),
+);
+
 Future<void> pumpApp(
     WidgetTester tester,
     AppUser? user, {
@@ -224,6 +286,7 @@ Future<void> pumpApp(
       FakeAuthRepository? auth,
       FakeTripRepository? trips,
       DestinationRepository? destinations,
+      FakeSuggestionRepository? suggestions,
     }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -240,6 +303,8 @@ Future<void> pumpApp(
             .overrideWithValue(FakeActivityRepository()),
         savedRepositoryProvider
             .overrideWithValue(saved ?? FakeSavedRepository()),
+        suggestionRepositoryProvider
+            .overrideWithValue(suggestions ?? FakeSuggestionRepository()),
         // Always online in these tests (no real network plugin here).
         isOnlineProvider.overrideWith((ref) => Stream.value(true)),
       ],
@@ -572,5 +637,84 @@ void main() {
 
     expect(find.text("Couldn't load destinations"), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+  });
+
+  group('Suggest a gem', () {
+    const user =
+    AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test');
+
+    Future<void> openMySuggestions(
+        WidgetTester tester, FakeSuggestionRepository fake) async {
+      await pumpApp(tester, user, suggestions: fake);
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My suggestions'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('lists suggestions with their status and filters them',
+            (tester) async {
+          await openMySuggestions(tester,
+              FakeSuggestionRepository([pendingSuggestion, addedSuggestion]));
+
+          expect(find.text('Ella Rock trail'), findsOneWidget);
+          expect(find.text('Berat old town'), findsOneWidget);
+          expect(find.text('Pending'), findsOneWidget); // status chip
+
+          await tester.tap(find.text('Added 1'));
+          await tester.pumpAndSettle();
+          expect(find.text('Ella Rock trail'), findsNothing);
+          expect(find.text('Berat old town'), findsOneWidget);
+        });
+
+    testWidgets('an empty suggestion shows errors and is not sent',
+            (tester) async {
+          final fake = FakeSuggestionRepository();
+          await openMySuggestions(tester, fake);
+          expect(find.text('Share a hidden gem'), findsOneWidget);
+
+          await tester.tap(find.text('Suggest a gem'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Send suggestion'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Please enter the place name.'), findsOneWidget);
+          expect(find.text('Choose a category.'), findsOneWidget);
+          expect(fake.items, isEmpty);
+        });
+
+    testWidgets('a reviewed suggestion shows the note and cannot be edited',
+            (tester) async {
+          await openMySuggestions(tester,
+              FakeSuggestionRepository([pendingSuggestion, addedSuggestion]));
+
+          await tester.tap(find.text('Berat old town'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Thanks! Berat old town is now live on Discover.'),
+              findsOneWidget);
+          expect(find.byTooltip('Edit'), findsNothing);
+        });
+
+    testWidgets('deleting a pending suggestion asks first, then removes it',
+            (tester) async {
+          final fake = FakeSuggestionRepository([pendingSuggestion]);
+          await openMySuggestions(tester, fake);
+
+          await tester.tap(find.text('Ella Rock trail'));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('Edit'), findsOneWidget); // pending: editable
+
+          await tester.tap(find.byTooltip('More options'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Delete')); // menu item
+          await tester.pumpAndSettle();
+          expect(find.text('Delete this suggestion?'), findsOneWidget);
+
+          await tester.tap(find.text('Delete')); // dialog button
+          await tester.pumpAndSettle();
+          expect(fake.items, isEmpty);
+          expect(find.text('Share a hidden gem'), findsOneWidget); // back, empty
+        });
   });
 }
