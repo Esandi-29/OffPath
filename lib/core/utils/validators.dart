@@ -71,4 +71,50 @@ abstract final class Validators {
 
   static String? activityNote(String? value) =>
       (value ?? '').length > 200 ? 'Note must be 200 characters or fewer.' : null;
+
+  // ---- Suggest a Gem form ----
+
+  static String? suggestionPlace(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Please enter the place name.';
+    if (v.length > 60) return 'Place name must be 60 characters or fewer.';
+    return null;
+  }
+
+  static String? suggestionCountry(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Please enter the country.';
+    if (v.length > 40) return 'Country must be 40 characters or fewer.';
+    return null;
+  }
+
+  static String? suggestionCategory(String? category) =>
+      category == null ? 'Choose a category.' : null;
+
+  static String? suggestionDescription(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return "Please describe what's there.";
+    if (v.length > 500) return 'Keep this to 500 characters or fewer.';
+    return null;
+  }
+
+  static String? suggestionWhy(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return "Please say why it's a hidden gem.";
+    if (v.length > 500) return 'Keep this to 500 characters or fewer.';
+    return null;
+  }
+
+  /// Optional, but if it's there it must be a full web link.
+  static String? suggestionPhotoLink(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return null;
+    final uri = Uri.tryParse(v);
+    final isWebLink = uri != null &&
+        uri.isAbsolute &&
+        (uri.scheme == 'https' || uri.scheme == 'http');
+    if (!isWebLink) return 'Enter a full link starting with https://';
+    if (v.length > 300) return 'Link must be 300 characters or fewer.';
+    return null;
+  }
 }
