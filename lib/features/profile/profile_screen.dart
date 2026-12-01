@@ -117,6 +117,13 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 Divider(height: 1, color: scheme.outlineVariant),
                 _MenuRow(
+                  icon: Icons.lightbulb_outline,
+                  title: 'My suggestions',
+                  subtitle: "Hidden gems you've shared",
+                  onTap: () => context.push('/suggestions'),
+                ),
+                Divider(height: 1, color: scheme.outlineVariant),
+                _MenuRow(
                   icon: Icons.manage_accounts_outlined,
                   title: 'Edit profile',
                   subtitle: 'Change your display name',

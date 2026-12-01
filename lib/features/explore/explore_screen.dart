@@ -103,15 +103,28 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   category: _category,
                 );
                 if (results.isEmpty) {
-                  return MessageView(
-                    icon: Icons.search_off,
-                    title: 'No matches',
-                    message: _query.isEmpty
-                        ? 'No destinations in this category yet.'
-                        : 'Nothing found for "${_query.trim()}". '
-                        'Try a country, region or category.',
-                    actionLabel: _query.isEmpty ? null : 'Clear search',
-                    onAction: _clearSearch,
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      MessageView(
+                        icon: Icons.search_off,
+                        title: 'No matches',
+                        message: _query.isEmpty
+                            ? 'No destinations in this category yet.'
+                            : 'Nothing found for "${_query.trim()}". '
+                            'Try a country, region or category.',
+                        actionLabel: _query.isEmpty ? null : 'Clear search',
+                        onAction: _clearSearch,
+                      ),
+                      // Not in OffPath yet? Let the traveller suggest it.
+                      if (_query.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () => context.push('/suggestions/new'),
+                          icon: const Icon(Icons.lightbulb_outline),
+                          label: const Text(
+                              "Can't find it? Suggest a hidden gem"),
+                        ),
+                    ],
                   );
                 }
                 return ListView.separated(
