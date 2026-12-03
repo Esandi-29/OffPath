@@ -22,31 +22,31 @@ const collections = [
     id: 'underrated-nature',
     label: 'Underrated nature',
     icon: Icons.forest_outlined,
-    description: '[Your line for Underrated nature]',
+    description: 'Discover breathtaking natural landscapes and quiet outdoor escapes beyond the usual tourist trails.',
   ),
   CollectionInfo(
     id: 'remote-escapes',
     label: 'Remote escapes',
     icon: Icons.terrain_outlined,
-    description: '[Your line for Remote escapes]',
+    description: 'Venture off the beaten path to remote destinations where adventure, tranquillity and nature come together.',
   ),
   CollectionInfo(
     id: 'cultural-heritage',
     label: 'Cultural heritage',
     icon: Icons.account_balance_outlined,
-    description: '[Your line for Cultural heritage]',
+    description: 'Explore historic places, timeless architecture and local traditions shaped by generations of culture.',
   ),
   CollectionInfo(
     id: 'hidden-villages',
     label: 'Hidden villages',
     icon: Icons.holiday_village_outlined,
-    description: '[Your line for Hidden villages]',
+    description: 'Wander through charming lesser-known villages and experience the authentic rhythm of local life.',
   ),
   CollectionInfo(
     id: 'local-food',
     label: 'Local food',
     icon: Icons.restaurant_outlined,
-    description: '[Your line for Local food]',
+    description: 'Taste your way through regional specialities, traditional recipes and food cultures worth travelling for.',
   ),
 ];
 
