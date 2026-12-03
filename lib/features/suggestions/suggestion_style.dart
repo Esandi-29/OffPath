@@ -4,6 +4,8 @@ import '../../core/theme/offpath_colors.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../data/models/suggestion.dart';
 
+export '../../core/widgets/circle_icon_button.dart';
+
 /// The icon for each category (tree, museum, noodle bowl, hiker).
 IconData categoryIcon(String category) => switch (category) {
   'culture' => Icons.account_balance_outlined,
@@ -131,37 +133,6 @@ class CategoryPickChip extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Round back or close button, as in the mockups.
-class CircleIconButton extends StatelessWidget {
-  const CircleIconButton({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(6),
-      child: IconButton.filled(
-        tooltip: tooltip,
-        style: IconButton.styleFrom(
-          backgroundColor: scheme.surface,
-          foregroundColor: scheme.onSurface,
-        ),
-        icon: Icon(icon),
-        onPressed: onPressed,
       ),
     );
   }

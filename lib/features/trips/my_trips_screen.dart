@@ -10,6 +10,7 @@ import '../auth/auth_providers.dart';
 import 'trip_format.dart';
 import 'trip_providers.dart';
 import 'trip_status_chip.dart';
+import '../../core/widgets/circle_icon_button.dart';
 
 /// My trips: upcoming trips (including ones happening now) as photo cards,
 /// then past trips as compact rows. Opened from Profile.
@@ -25,7 +26,18 @@ class MyTripsScreen extends ConsumerWidget {
     final hasTrips = trips.value?.isNotEmpty ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My trips')),
+      appBar: AppBar(
+        // Round back button when opened from Profile; nothing when
+        // there's no page to go back to.
+        leading: context.canPop()
+            ? CircleIconButton(
+          icon: Icons.arrow_back,
+          tooltip: 'Back',
+          onPressed: () => context.pop(),
+        )
+            : null,
+        title: const Text('My trips'),
+      ),
       // The empty state has its own button, so the floating one only
       // shows once there are trips.
       floatingActionButton: hasTrips
