@@ -9,6 +9,7 @@ import '../../data/models/destination.dart';
 import '../auth/auth_providers.dart';
 import '../destination/destination_providers.dart';
 import '../interests/picked_for_you_section.dart';
+import '../../core/data/collections.dart';
 import '../saved/saved_destination_card.dart';
 import '../../core/widgets/message_view.dart';
 
@@ -32,14 +33,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     ('culture', 'Culture'),
     ('food', 'Food'),
     ('adventure', 'Adventure'),
-  ];
-
-  static const _collections = [
-    ('Underrated nature', Icons.forest_outlined),
-    ('Remote escapes', Icons.terrain_outlined),
-    ('Cultural heritage', Icons.account_balance_outlined),
-    ('Hidden villages', Icons.holiday_village_outlined),
-    ('Local food', Icons.restaurant_outlined),
   ];
 
   String _greeting() {
@@ -92,11 +85,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   Widget _buildContent(
-      BuildContext context,
-      String firstName,
-      List<Destination> featured,
-      List<Destination> filtered,
-      ) {
+    BuildContext context,
+    String firstName,
+    List<Destination> featured,
+    List<Destination> filtered,
+  ) {
     final text = Theme.of(context).textTheme;
 
     return ListView(
@@ -104,8 +97,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       children: [
         Padding(
           padding: _pagePadding,
-          child: Text('${_greeting()},\n$firstName',
-              style: text.headlineMedium),
+          child: Text(
+            '${_greeting()},\n$firstName',
+            style: text.headlineMedium,
+          ),
         ),
         const SizedBox(height: 16),
         Padding(
@@ -154,11 +149,15 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: _pagePadding,
-            itemCount: _collections.length,
+            itemCount: collections.length,
             separatorBuilder: (context, index) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
-              final (label, icon) = _collections[index];
-              return CollectionTile(label: label, icon: icon);
+              final collection = collections[index];
+              return CollectionTile(
+                label: collection.label,
+                icon: collection.icon,
+                onTap: () => context.push('/collections/${collection.id}'),
+              );
             },
           ),
         ),
@@ -237,9 +236,7 @@ class _SearchBar extends StatelessWidget {
               const SizedBox(width: 12),
               Text(
                 'Search destinations…',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyLarge
+                style: Theme.of(context).textTheme.bodyLarge
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
