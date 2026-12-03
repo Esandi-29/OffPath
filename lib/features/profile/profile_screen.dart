@@ -45,8 +45,11 @@ class ProfileScreen extends ConsumerWidget {
     final uid = ref.read(authStateProvider).value?.uid;
     if (uid == null) return;
     final destinations = await ref.read(destinationsProvider.future);
-    final count =
-        addSampleTrips(ref.read(tripRepositoryProvider), uid, destinations);
+    final count = addSampleTrips(
+      ref.read(tripRepositoryProvider),
+      uid,
+      destinations,
+    );
     messenger.showSnackBar(
       SnackBar(content: Text('Added $count sample trips.')),
     );
@@ -92,7 +95,9 @@ class ProfileScreen extends ConsumerWidget {
           // Numbers: worked out from the live lists, never stored.
           Row(
             children: [
-              Expanded(child: _StatTile(value: allTrips.length, label: 'Trips')),
+              Expanded(
+                child: _StatTile(value: allTrips.length, label: 'Trips'),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: _StatTile(
@@ -101,7 +106,9 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(child: _StatTile(value: savedCount, label: 'Saved')),
+              Expanded(
+                child: _StatTile(value: savedCount, label: 'Saved'),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -230,20 +237,23 @@ class _ProfileCard extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                CircleAvatar(
-                  radius: 34,
-                  backgroundColor: colours.nature,
-                  child: Text(
-                    initials,
-                    style: text.headlineSmall?.copyWith(
-                      color: colours.onAccent, // dark text on bright fills
-                      fontWeight: FontWeight.w700,
+                GestureDetector(
+                  onTap: onEdit, // tapping the photo edits the name too
+                  child: CircleAvatar(
+                    radius: 34,
+                    backgroundColor: colours.nature,
+                    child: Text(
+                      initials,
+                      style: text.headlineSmall?.copyWith(
+                        color: colours.onAccent, // dark text on bright fills
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
                 Positioned(
-                  right: -4,
-                  bottom: -4,
+                  right: 0,
+                  bottom: 0,
                   child: Tooltip(
                     message: 'Edit name',
                     child: Material(
@@ -256,8 +266,11 @@ class _ProfileCard extends StatelessWidget {
                         onTap: onEdit,
                         child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Icon(Icons.edit,
-                              size: 16, color: colours.onAccent),
+                          child: Icon(
+                            Icons.edit,
+                            size: 16,
+                            color: colours.onAccent,
+                          ),
                         ),
                       ),
                     ),
@@ -279,8 +292,9 @@ class _ProfileCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     email,
-                    style: text.bodyMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -318,9 +332,10 @@ class _StatTile extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            Text(label,
-                style: text.bodyMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(
+              label,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           ],
         ),
       ),
@@ -359,7 +374,10 @@ class _MenuRow extends StatelessWidget {
         ),
         child: Icon(icon, color: tint),
       ),
-      title: Text(title, style: colour == null ? null : TextStyle(color: colour)),
+      title: Text(
+        title,
+        style: colour == null ? null : TextStyle(color: colour),
+      ),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: colour == null ? const Icon(Icons.chevron_right) : null,
       onTap: onTap,

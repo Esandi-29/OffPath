@@ -89,6 +89,7 @@ class _DetailsView extends StatelessWidget {
                 forceElevated: innerBoxIsScrolled,
                 automaticallyImplyLeading: false,
                 leading: const _BackCircleButton(),
+                title: _CollapsedTitle(destination.name),
                 actions: [
                   Padding(
                     padding: const EdgeInsets.all(8),
@@ -126,6 +127,24 @@ class _DetailsView extends StatelessWidget {
   }
 }
 
+/// Shows the destination name in the bar only once the photo has
+/// scrolled away. While the photo is visible, the name is already on it.
+class _CollapsedTitle extends StatelessWidget {
+  const _CollapsedTitle(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    // SliverAppBar shares its current height with everything inside it.
+    final bar =
+    context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final collapsed =
+        bar != null && bar.currentExtent <= bar.minExtent + 24;
+    if (!collapsed) return const SizedBox.shrink();
+    return Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
+  }
+}
 /// White back arrow on a dark circle, readable on the photo and on the
 /// collapsed bar.
 class _BackCircleButton extends StatelessWidget {

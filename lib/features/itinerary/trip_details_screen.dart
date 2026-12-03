@@ -500,6 +500,9 @@ class _ActivityCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
+            // Long notes make the card taller; keep the photo at the top
+            // next to the title instead of floating in the middle.
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (activity.photoUrl.isNotEmpty) ...[
                 ClipRRect(
