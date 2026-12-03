@@ -12,6 +12,7 @@ import '../../data/models/experience.dart';
 import '../../data/models/saved_item.dart';
 import '../saved/save_heart_button.dart';
 import 'destination_providers.dart';
+import 'open_in_maps.dart';
 
 /// Destination Details: a large header photo, then Overview and
 /// Experiences tabs. Opened from any card with context.push('/destination/<id>');
@@ -273,6 +274,10 @@ class _OverviewTab extends StatelessWidget {
                 _WhyHiddenGemCard(reason: destination.whyHiddenGem),
               ],
               _TravelInfoCard(info: destination.travelInfo),
+              if (hasLocation(destination.lat, destination.lng)) ...[
+                const SizedBox(height: 16),
+                OpenInMapsButton(lat: destination.lat, lng: destination.lng),
+              ],
             ],
           ),
         ),
