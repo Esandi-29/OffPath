@@ -12,6 +12,7 @@ import '../auth/auth_providers.dart';
 import '../destination/destination_providers.dart';
 import 'activity_format.dart';
 import 'activity_providers.dart';
+import '../../core/widgets/circle_icon_button.dart';
 
 /// New activity (no [activityId]) or Edit activity, for one trip.
 /// [experienceId] links a new activity to one of the destination's
@@ -440,9 +441,10 @@ class _CloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return CircleIconButton(
+      icon: Icons.close,
       tooltip: 'Close',
-      icon: const Icon(Icons.close),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       onPressed: () => context.pop(),
     );
   }

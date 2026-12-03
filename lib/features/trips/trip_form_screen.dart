@@ -11,6 +11,7 @@ import '../auth/auth_providers.dart';
 import '../destination/destination_providers.dart';
 import 'trip_format.dart';
 import 'trip_providers.dart';
+import '../../core/widgets/circle_icon_button.dart';
 
 /// New trip (no [tripId]) or Edit trip. [initialDestinationId] pre-selects
 /// the destination when opened from "Add to trip" on Destination Details.
@@ -334,9 +335,10 @@ class _CloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return CircleIconButton(
+      icon: Icons.close,
       tooltip: 'Close',
-      icon: const Icon(Icons.close),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       onPressed: () => context.pop(),
     );
   }
