@@ -340,7 +340,7 @@ Future<void> pumpApp(
         ),
         suggestionRepositoryProvider.overrideWithValue(
           suggestions ?? FakeSuggestionRepository(),
-          ),
+        ),
         interestsRepositoryProvider.overrideWithValue(
           interests ?? FakeInterestsRepository(),
         ),
@@ -877,5 +877,26 @@ void main() {
       expect(interests.items, ['food']);
       expect(find.text('Travel interests saved'), findsOneWidget);
     });
+  });
+
+  testWidgets('a collection tile opens its hidden gems', (tester) async {
+    await pumpApp(
+      tester,
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
+    );
+
+    // sampleDestination (Narangala) is in 'remote-escapes'.
+    // The tile sits low on the small test screen, so scroll to it first.
+    await tester.ensureVisible(find.text('Remote escapes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remote escapes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 hidden gem'), findsOneWidget);
+    expect(find.text('Narangala'), findsOneWidget);
   });
 }
