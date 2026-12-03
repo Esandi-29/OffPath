@@ -33,6 +33,7 @@ class MyTripsScreen extends ConsumerWidget {
             ? CircleIconButton(
           icon: Icons.arrow_back,
           tooltip: 'Back',
+          backgroundColor: scheme.surfaceContainerHighest,
           onPressed: () => context.pop(),
         )
             : null,
