@@ -107,6 +107,9 @@ class _ActivityForm extends ConsumerStatefulWidget {
 
 class _ActivityFormState extends ConsumerState<_ActivityForm> {
   final _formKey = GlobalKey<FormState>();
+  // Errors stay hidden until the first Save; after that each field
+  // re-checks itself as the user types, so fixed errors disappear.
+  bool _submitted = false;
   late final TextEditingController _title;
   late final TextEditingController _note;
   late int _day;
@@ -152,6 +155,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
   String? get _uid => ref.read(authStateProvider).value?.uid;
 
   void _save() {
+    setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
     final uid = _uid;
     if (uid == null) return;
@@ -260,6 +264,9 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: _submitted
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

@@ -79,6 +79,9 @@ class _TripForm extends ConsumerStatefulWidget {
 
 class _TripFormState extends ConsumerState<_TripForm> {
   final _formKey = GlobalKey<FormState>();
+  // Errors stay hidden until the first Save; after that each field
+  // re-checks itself as the user types, so fixed errors disappear.
+  bool _submitted = false;
   late final TextEditingController _title;
   late final TextEditingController _notes;
   String? _destinationId;
@@ -121,6 +124,7 @@ class _TripFormState extends ConsumerState<_TripForm> {
   }
 
   void _save() {
+    setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
     final uid = ref.read(authStateProvider).value?.uid;
     if (uid == null) return;
@@ -177,6 +181,9 @@ class _TripFormState extends ConsumerState<_TripForm> {
       ),
       body: Form(
         key: _formKey,
+        autovalidateMode: _submitted
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
