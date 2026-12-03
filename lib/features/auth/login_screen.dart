@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/validators.dart';
 import 'auth_controller.dart';
+import 'forgot_password_sheet.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -104,7 +105,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: Validators.loginPassword,
                   ),
-                  const SizedBox(height: 24),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: isLoading
+                          ? null
+                          : () => showForgotPasswordSheet(context, _email.text),
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   FilledButton(
                     onPressed: isLoading ? null : _submit,
                     child: isLoading
