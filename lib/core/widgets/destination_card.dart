@@ -18,6 +18,7 @@ class DestinationCard extends StatelessWidget {
     this.onSaveToggle,
     this.showHiddenGemBadge = false,
     this.height = 200,
+    this.topLeft,
   });
 
   final String name;
@@ -28,6 +29,7 @@ class DestinationCard extends StatelessWidget {
   final VoidCallback? onSaveToggle;
   final bool showHiddenGemBadge;
   final double height;
+  final Widget? topLeft; // e.g. category tags, shown instead of the badge
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +88,9 @@ class DestinationCard extends StatelessWidget {
 
             if (showHiddenGemBadge)
               const Positioned(top: 12, left: 12, child: HiddenGemBadge()),
+
+            if (!showHiddenGemBadge && topLeft != null)
+              Positioned(top: 12, left: 12, right: 64, child: topLeft!),
 
             if (onSaveToggle != null)
               Positioned(

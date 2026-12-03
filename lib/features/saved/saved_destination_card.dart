@@ -15,12 +15,14 @@ class SavedDestinationCard extends ConsumerWidget {
     this.onTap,
     this.showHiddenGemBadge = false,
     this.height = 200,
+    this.topLeft,
   });
 
   final Destination destination;
   final VoidCallback? onTap;
   final bool showHiddenGemBadge;
   final double height;
+  final Widget? topLeft;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,6 +35,7 @@ class SavedDestinationCard extends ConsumerWidget {
       imageUrl: destination.photo.url,
       height: height,
       showHiddenGemBadge: showHiddenGemBadge,
+      topLeft: topLeft,
       onTap: onTap,
       isSaved: saved,
       onSaveToggle: () =>
