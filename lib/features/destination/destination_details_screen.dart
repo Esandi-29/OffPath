@@ -15,7 +15,7 @@ import 'destination_providers.dart';
 import 'open_in_maps.dart';
 
 /// Destination Details: a large header photo, then Overview and
-/// Experiences tabs. Opened from any card with context.push('/destination/<id>');
+/// Experiences tabs. Opened from any card with `context.push('/destination/:id')`;
 /// '?tab=experiences' opens it on the Experiences tab (used by Saved).
 class DestinationDetailsScreen extends ConsumerWidget {
   const DestinationDetailsScreen({
