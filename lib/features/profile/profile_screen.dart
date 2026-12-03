@@ -13,6 +13,9 @@ import '../auth/auth_controller.dart';
 import '../auth/auth_providers.dart';
 import '../destination/destination_providers.dart';
 import '../saved/saved_providers.dart';
+import '../../core/data/categories.dart';
+import '../interests/interests_providers.dart';
+import '../interests/interests_sheet.dart';
 import '../trips/trip_format.dart';
 import '../trips/trip_providers.dart';
 import 'edit_name_sheet.dart';
@@ -66,6 +69,7 @@ class ProfileScreen extends ConsumerWidget {
     final trips = ref.watch(tripsProvider);
     final allTrips = trips.value ?? const [];
     final savedCount = ref.watch(savedItemsProvider).value?.length ?? 0;
+    final interests = ref.watch(interestsProvider).value ?? const <String>[];
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final name = user?.displayName ?? '';
@@ -121,6 +125,15 @@ class ProfileScreen extends ConsumerWidget {
                   title: 'My suggestions',
                   subtitle: "Hidden gems you've shared",
                   onTap: () => context.push('/suggestions'),
+                ),
+                Divider(height: 1, color: scheme.outlineVariant),
+                _MenuRow(
+                  icon: Icons.explore_outlined,
+                  title: 'Travel interests',
+                  subtitle: interests.isEmpty
+                      ? 'Choose what you enjoy'
+                      : categoryLabelsFor(interests).join(', '),
+                  onTap: () => showInterestsSheet(context, interests),
                 ),
                 Divider(height: 1, color: scheme.outlineVariant),
                 _MenuRow(

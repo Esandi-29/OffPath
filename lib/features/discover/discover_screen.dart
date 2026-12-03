@@ -8,6 +8,7 @@ import '../../core/widgets/section_header.dart';
 import '../../data/models/destination.dart';
 import '../auth/auth_providers.dart';
 import '../destination/destination_providers.dart';
+import '../interests/picked_for_you_section.dart';
 import '../saved/saved_destination_card.dart';
 import '../../core/widgets/message_view.dart';
 
@@ -112,6 +113,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           child: _SearchBar(onTap: () => context.go('/explore')),
         ),
         const SizedBox(height: 24),
+        const PickedForYouSection(),
 
         // Featured hidden gems: sideways-scrolling large cards.
         const Padding(
