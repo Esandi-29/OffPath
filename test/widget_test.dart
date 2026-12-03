@@ -27,6 +27,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:offpath/data/models/suggestion.dart';
 import 'package:offpath/data/repositories/suggestion_repository.dart';
 import 'package:offpath/features/suggestions/suggestion_providers.dart';
+import 'package:offpath/data/repositories/interests_repository.dart';
+import 'package:offpath/features/interests/interest_chip.dart';
+import 'package:offpath/features/interests/interests_providers.dart';
 
 /// Stands in for Firebase Auth in tests: always signed in as [user] (or signed out).
 class FakeAuthRepository implements AuthRepository {
@@ -41,7 +44,10 @@ class FakeAuthRepository implements AuthRepository {
   AppUser? get currentUser => user;
 
   @override
-  Future<void> signIn({required String email, required String password}) async {}
+  Future<void> signIn({
+    required String email,
+    required String password,
+  }) async {}
 
   @override
   Future<void> register({
@@ -74,14 +80,16 @@ const sampleDestination = Destination(
   overview: 'A quiet mountain in the Uva hills.',
   whyHiddenGem: 'Few visitors make it this far.',
   travelInfo: TravelInfo(
-      bestTime: 'February–September',
-      gettingThere: '',
-      language: '',
-      currency: ''),
+    bestTime: 'February–September',
+    gettingThere: '',
+    language: '',
+    currency: '',
+  ),
   photo: Photo(
-      url: 'https://example.com/narangala.jpg',
-      author: 'Test',
-      licence: 'Unsplash License'),
+    url: 'https://example.com/narangala.jpg',
+    author: 'Test',
+    licence: 'Unsplash License',
+  ),
 );
 
 const sampleExperience = Experience(
@@ -91,9 +99,10 @@ const sampleExperience = Experience(
   duration: '3–5 hours',
   description: 'Start before dawn to reach the top for sunrise.',
   photo: Photo(
-      url: 'https://example.com/sunrise.jpg',
-      author: 'Tester',
-      licence: 'CC BY-SA 4.0'),
+    url: 'https://example.com/sunrise.jpg',
+    author: 'Tester',
+    licence: 'CC BY-SA 4.0',
+  ),
 );
 
 /// Stands in for Firestore in tests: always returns [sampleDestination]
@@ -114,7 +123,8 @@ class FakeDestinationRepository implements DestinationRepository {
 class FailingDestinationRepository extends FakeDestinationRepository {
   @override
   Stream<List<Destination>> watchAll() => Stream.error(
-      FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+    FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+  );
 }
 
 /// A trip 10 days from now, so it always shows under Upcoming.
@@ -133,7 +143,7 @@ final sampleTrip = Trip(
 /// the new list after every change, like Firestore snapshots.
 class FakeTripRepository implements TripRepository {
   FakeTripRepository([List<Trip>? initial])
-      : trips = List.of(initial ?? [sampleTrip]);
+    : trips = List.of(initial ?? [sampleTrip]);
 
   final List<Trip> trips;
   final _changes = StreamController<List<Trip>>.broadcast();
@@ -196,7 +206,7 @@ class FakeActivityRepository implements ActivityRepository {
 /// new list after every change, so hearts update live like with Firestore.
 class FakeSavedRepository implements SavedRepository {
   FakeSavedRepository([List<SavedItem> initial = const []])
-      : items = List.of(initial);
+    : items = List.of(initial);
 
   final List<SavedItem> items;
   final _changes = StreamController<List<SavedItem>>.broadcast();
@@ -223,7 +233,7 @@ class FakeSavedRepository implements SavedRepository {
 /// Stands in for the suggestions subcollection, live like the saved fake.
 class FakeSuggestionRepository implements SuggestionRepository {
   FakeSuggestionRepository([List<Suggestion> initial = const []])
-      : items = List.of(initial);
+    : items = List.of(initial);
 
   final List<Suggestion> items;
   final _changes = StreamController<List<Suggestion>>.broadcast();
@@ -279,32 +289,61 @@ final addedSuggestion = Suggestion(
   sentAt: DateTime(2026, 11, 18),
 );
 
+/// Stands in for users/{uid}.interests. With no list it stays "loading",
+/// so Discover shows no Picked for you section and older tests see the
+/// same layout as before.
+class FakeInterestsRepository implements InterestsRepository {
+  FakeInterestsRepository([this.items]);
+
+  List<String>? items; // null = not loaded yet
+  final _changes = StreamController<List<String>>.broadcast();
+
+  @override
+  Stream<List<String>> watchInterests(String uid) async* {
+    final current = items;
+    if (current != null) yield current;
+    yield* _changes.stream;
+  }
+
+  @override
+  void setInterests(String uid, List<String> interests) {
+    items = interests;
+    _changes.add(interests);
+  }
+}
+
 Future<void> pumpApp(
-    WidgetTester tester,
-    AppUser? user, {
-      FakeSavedRepository? saved,
-      FakeAuthRepository? auth,
-      FakeTripRepository? trips,
-      DestinationRepository? destinations,
-      FakeSuggestionRepository? suggestions,
-    }) async {
+  WidgetTester tester,
+  AppUser? user, {
+  FakeSavedRepository? saved,
+  FakeAuthRepository? auth,
+  FakeTripRepository? trips,
+  DestinationRepository? destinations,
+  FakeSuggestionRepository? suggestions,
+  FakeInterestsRepository? interests,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       // No automatic retries in tests, so an error stays on screen.
       retry: (retryCount, error) => null,
       overrides: [
-        authRepositoryProvider
-            .overrideWithValue(auth ?? FakeAuthRepository(user)),
-        destinationRepositoryProvider
-            .overrideWithValue(destinations ?? FakeDestinationRepository()),
-        tripRepositoryProvider
-            .overrideWithValue(trips ?? FakeTripRepository()),
-        activityRepositoryProvider
-            .overrideWithValue(FakeActivityRepository()),
-        savedRepositoryProvider
-            .overrideWithValue(saved ?? FakeSavedRepository()),
-        suggestionRepositoryProvider
-            .overrideWithValue(suggestions ?? FakeSuggestionRepository()),
+        authRepositoryProvider.overrideWithValue(
+          auth ?? FakeAuthRepository(user),
+        ),
+        destinationRepositoryProvider.overrideWithValue(
+          destinations ?? FakeDestinationRepository(),
+        ),
+        tripRepositoryProvider.overrideWithValue(trips ?? FakeTripRepository()),
+        activityRepositoryProvider.overrideWithValue(FakeActivityRepository()),
+        savedRepositoryProvider.overrideWithValue(
+          saved ?? FakeSavedRepository(),
+        ),
+        suggestionRepositoryProvider.overrideWithValue(
+          suggestions ?? FakeSuggestionRepository(),
+          ),
+        interestsRepositoryProvider.overrideWithValue(
+          interests ?? FakeInterestsRepository(),
+        ),
         // Always online in these tests (no real network plugin here).
         isOnlineProvider.overrideWith((ref) => Stream.value(true)),
       ],
@@ -322,60 +361,74 @@ void main() {
     expect(find.text('Log in'), findsOneWidget);
   });
 
-  testWidgets('Signed-in user sees Discover and can switch tabs',
-          (tester) async {
-        await pumpApp(
-          tester,
-          const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
-        );
+  testWidgets('Signed-in user sees Discover and can switch tabs', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
+    );
 
-        expect(find.text('Featured hidden gems'), findsOneWidget);
-        // The featured card is on screen (the "All" list below is built lazily,
-        // only when scrolled into view).
-        expect(find.text('Narangala'), findsWidgets);
+    expect(find.text('Featured hidden gems'), findsOneWidget);
+    // The featured card is on screen (the "All" list below is built lazily,
+    // only when scrolled into view).
+    expect(find.text('Narangala'), findsWidgets);
 
-        await tester.tap(find.text('Explore'));
-        await tester.pumpAndSettle();
-        expect(find.text('Explore'), findsWidgets); // app bar + tab label
+    await tester.tap(find.text('Explore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Explore'), findsWidgets); // app bar + tab label
 
-        // Searching by country finds the destination…
-        await tester.enterText(find.byType(TextField), 'sri lanka');
-        await tester.pumpAndSettle();
-        expect(find.text('1 destination'), findsOneWidget);
+    // Searching by country finds the destination…
+    await tester.enterText(find.byType(TextField), 'sri lanka');
+    await tester.pumpAndSettle();
+    expect(find.text('1 destination'), findsOneWidget);
 
-        // …and a search with no matches shows the empty state.
-        await tester.enterText(find.byType(TextField), 'zzz');
-        await tester.pumpAndSettle();
-        expect(find.text('No matches'), findsOneWidget);
-      });
+    // …and a search with no matches shows the empty state.
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+  });
 
-  testWidgets('Tapping a destination opens its details and tabs',
-          (tester) async {
-        await pumpApp(
-          tester,
-          const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
-        );
+  testWidgets('Tapping a destination opens its details and tabs', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
+    );
 
-        // Open the featured card on Discover.
-        await tester.tap(find.byType(DestinationCard).first);
-        await tester.pumpAndSettle();
+    // Open the featured card on Discover.
+    await tester.tap(find.byType(DestinationCard).first);
+    await tester.pumpAndSettle();
 
-        // Overview tab: header credit and the hidden-gem card.
-        expect(find.text('Overview'), findsOneWidget);
-        expect(find.text('Photo: Test · Unsplash License'), findsOneWidget);
-        expect(find.text("Why it's a hidden gem"), findsOneWidget);
+    // Overview tab: header credit and the hidden-gem card.
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Photo: Test · Unsplash License'), findsOneWidget);
+    expect(find.text("Why it's a hidden gem"), findsOneWidget);
 
-        // Experiences tab: the experience and its photo credit.
-        await tester.tap(find.text('Experiences'));
-        await tester.pumpAndSettle();
-        expect(find.text('Summit sunrise hike'), findsOneWidget);
-        expect(find.text('Photo: Tester · CC BY-SA 4.0'), findsOneWidget);
-      });
+    // Experiences tab: the experience and its photo credit.
+    await tester.tap(find.text('Experiences'));
+    await tester.pumpAndSettle();
+    expect(find.text('Summit sunrise hike'), findsOneWidget);
+    expect(find.text('Photo: Tester · CC BY-SA 4.0'), findsOneWidget);
+  });
 
   testWidgets('My trips shows the signed-in user\'s trips', (tester) async {
     await pumpApp(
       tester,
-      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
     );
 
     // Profile tab → My trips.
@@ -390,36 +443,45 @@ void main() {
     expect(find.text('New trip'), findsOneWidget); // the floating button
   });
 
-  testWidgets('Add to trip opens the form and checks required fields',
-          (tester) async {
-        await pumpApp(
-          tester,
-          const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
-        );
+  testWidgets('Add to trip opens the form and checks required fields', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
+    );
 
-        // Destination Details → Add to trip.
-        await tester.tap(find.byType(DestinationCard).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Add to trip'));
-        await tester.pumpAndSettle();
+    // Destination Details → Add to trip.
+    await tester.tap(find.byType(DestinationCard).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to trip'));
+    await tester.pumpAndSettle();
 
-        // The form opens with the destination already chosen.
-        expect(find.text('New trip'), findsOneWidget);
-        expect(find.text('Narangala, Sri Lanka'), findsWidgets);
+    // The form opens with the destination already chosen.
+    expect(find.text('New trip'), findsOneWidget);
+    expect(find.text('Narangala, Sri Lanka'), findsWidgets);
 
-        // Saving with no name or dates shows both errors and stays open.
-        await tester.tap(find.text('Save trip'));
-        await tester.pumpAndSettle();
-        expect(find.text('Please enter a trip name.'), findsOneWidget);
-        expect(find.text('Choose your trip dates.'), findsOneWidget);
-        expect(find.text('New trip'), findsOneWidget);
-      });
+    // Saving with no name or dates shows both errors and stays open.
+    await tester.tap(find.text('Save trip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter a trip name.'), findsOneWidget);
+    expect(find.text('Choose your trip dates.'), findsOneWidget);
+    expect(find.text('New trip'), findsOneWidget);
+  });
 
   /// Signs in, then opens Profile → My trips → Hill escape.
   Future<void> openSampleTrip(WidgetTester tester) async {
     await pumpApp(
       tester,
-      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
     );
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
@@ -449,47 +511,56 @@ void main() {
     expect(find.text('Please enter an activity title.'), findsOneWidget);
   });
 
-  testWidgets('Picking an experience fills in the activity form',
-          (tester) async {
-        await openSampleTrip(tester);
-        await tester.tap(find.text('Add activity'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('From experiences'));
-        await tester.pumpAndSettle();
+  testWidgets('Picking an experience fills in the activity form', (
+    tester,
+  ) async {
+    await openSampleTrip(tester);
+    await tester.tap(find.text('Add activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('From experiences'));
+    await tester.pumpAndSettle();
 
-        expect(find.text('Choose an experience'), findsOneWidget);
-        await tester.tap(find.text('Summit sunrise hike'));
-        await tester.pumpAndSettle();
+    expect(find.text('Choose an experience'), findsOneWidget);
+    await tester.tap(find.text('Summit sunrise hike'));
+    await tester.pumpAndSettle();
 
-        // The form shows the linked experience and uses its title.
-        expect(find.text('LINKED EXPERIENCE'), findsOneWidget);
-        expect(find.text('Summit sunrise hike'), findsWidgets);
-      });
+    // The form shows the linked experience and uses its title.
+    expect(find.text('LINKED EXPERIENCE'), findsOneWidget);
+    expect(find.text('Summit sunrise hike'), findsWidgets);
+  });
 
-  testWidgets('Tapping the heart saves and unsaves a destination',
-          (tester) async {
-        final saved = FakeSavedRepository();
-        await pumpApp(
-          tester,
-          const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
-          saved: saved,
-        );
+  testWidgets('Tapping the heart saves and unsaves a destination', (
+    tester,
+  ) async {
+    final saved = FakeSavedRepository();
+    await pumpApp(
+      tester,
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
+      saved: saved,
+    );
 
-        // Heart on the featured Narangala card.
-        await tester.tap(find.byTooltip('Save').first);
-        await tester.pumpAndSettle();
-        expect(saved.items.single.id, 'destination_narangala');
-        expect(find.byTooltip('Remove from saved'), findsWidgets);
+    // Heart on the featured Narangala card.
+    await tester.tap(find.byTooltip('Save').first);
+    await tester.pumpAndSettle();
+    expect(saved.items.single.id, 'destination_narangala');
+    expect(find.byTooltip('Remove from saved'), findsWidgets);
 
-        // Tap again: removed.
-        await tester.tap(find.byTooltip('Remove from saved').first);
-        await tester.pumpAndSettle();
-        expect(saved.items, isEmpty);
-      });
+    // Tap again: removed.
+    await tester.tap(find.byTooltip('Remove from saved').first);
+    await tester.pumpAndSettle();
+    expect(saved.items, isEmpty);
+  });
 
   group('Saved tab', () {
-    const user =
-        AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test');
+    const user = AppUser(
+      uid: 'test',
+      email: 'test@offpath.app',
+      displayName: 'Test',
+    );
 
     testWidgets('shows the empty state when nothing is saved', (tester) async {
       await pumpApp(tester, user);
@@ -523,10 +594,12 @@ void main() {
       expect(find.text('Summit sunrise hike'), findsOneWidget);
     });
 
-    testWidgets('unsaving shows Undo, which puts the item back',
-        (tester) async {
-      final saved =
-          FakeSavedRepository([SavedItem.fromDestination(sampleDestination)]);
+    testWidgets('unsaving shows Undo, which puts the item back', (
+      tester,
+    ) async {
+      final saved = FakeSavedRepository([
+        SavedItem.fromDestination(sampleDestination),
+      ]);
       await pumpApp(tester, user, saved: saved);
 
       await tester.tap(find.text('Saved'));
@@ -546,12 +619,17 @@ void main() {
 
   group('Profile hub', () {
     const user = AppUser(
-        uid: 'test', email: 'test@offpath.app', displayName: 'Test User');
+      uid: 'test',
+      email: 'test@offpath.app',
+      displayName: 'Test User',
+    );
 
-    testWidgets('shows initials and the trip, visited and saved counts',
-        (tester) async {
-      final saved =
-          FakeSavedRepository([SavedItem.fromDestination(sampleDestination)]);
+    testWidgets('shows initials and the trip, visited and saved counts', (
+      tester,
+    ) async {
+      final saved = FakeSavedRepository([
+        SavedItem.fromDestination(sampleDestination),
+      ]);
       await pumpApp(tester, user, saved: saved);
 
       await tester.tap(find.text('Profile'));
@@ -564,8 +642,9 @@ void main() {
       expect(find.text('0'), findsOneWidget);
     });
 
-    testWidgets('Edit name checks the field and saves the new name',
-        (tester) async {
+    testWidgets('Edit name checks the field and saves the new name', (
+      tester,
+    ) async {
       final auth = FakeAuthRepository(user);
       await pumpApp(tester, user, auth: auth);
 
@@ -590,8 +669,9 @@ void main() {
     });
   });
 
-  testWidgets('Answering "Did you go?" marks a past trip as visited',
-      (tester) async {
+  testWidgets('Answering "Did you go?" marks a past trip as visited', (
+    tester,
+  ) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final pastTrip = Trip(
@@ -607,7 +687,11 @@ void main() {
     final trips = FakeTripRepository([pastTrip]);
     await pumpApp(
       tester,
-      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
       trips: trips,
     );
 
@@ -627,11 +711,16 @@ void main() {
     expect(find.text('Did you go?'), findsNothing);
   });
 
-  testWidgets('Discover shows an error with Try again when loading fails',
-      (tester) async {
+  testWidgets('Discover shows an error with Try again when loading fails', (
+    tester,
+  ) async {
     await pumpApp(
       tester,
-      const AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test'),
+      const AppUser(
+        uid: 'test',
+        email: 'test@offpath.app',
+        displayName: 'Test',
+      ),
       destinations: FailingDestinationRepository(),
     );
 
@@ -640,11 +729,16 @@ void main() {
   });
 
   group('Suggest a gem', () {
-    const user =
-    AppUser(uid: 'test', email: 'test@offpath.app', displayName: 'Test');
+    const user = AppUser(
+      uid: 'test',
+      email: 'test@offpath.app',
+      displayName: 'Test',
+    );
 
     Future<void> openMySuggestions(
-        WidgetTester tester, FakeSuggestionRepository fake) async {
+      WidgetTester tester,
+      FakeSuggestionRepository fake,
+    ) async {
       await pumpApp(tester, user, suggestions: fake);
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
@@ -652,69 +746,136 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('lists suggestions with their status and filters them',
-            (tester) async {
-          await openMySuggestions(tester,
-              FakeSuggestionRepository([pendingSuggestion, addedSuggestion]));
+    testWidgets('lists suggestions with their status and filters them', (
+      tester,
+    ) async {
+      await openMySuggestions(
+        tester,
+        FakeSuggestionRepository([pendingSuggestion, addedSuggestion]),
+      );
 
-          expect(find.text('Ella Rock trail'), findsOneWidget);
-          expect(find.text('Berat old town'), findsOneWidget);
-          expect(find.text('Pending'), findsOneWidget); // status chip
+      expect(find.text('Ella Rock trail'), findsOneWidget);
+      expect(find.text('Berat old town'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget); // status chip
 
-          await tester.tap(find.text('Added 1'));
-          await tester.pumpAndSettle();
-          expect(find.text('Ella Rock trail'), findsNothing);
-          expect(find.text('Berat old town'), findsOneWidget);
-        });
+      await tester.tap(find.text('Added 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ella Rock trail'), findsNothing);
+      expect(find.text('Berat old town'), findsOneWidget);
+    });
 
-    testWidgets('an empty suggestion shows errors and is not sent',
-            (tester) async {
-          final fake = FakeSuggestionRepository();
-          await openMySuggestions(tester, fake);
-          expect(find.text('Share a hidden gem'), findsOneWidget);
+    testWidgets('an empty suggestion shows errors and is not sent', (
+      tester,
+    ) async {
+      final fake = FakeSuggestionRepository();
+      await openMySuggestions(tester, fake);
+      expect(find.text('Share a hidden gem'), findsOneWidget);
 
-          await tester.tap(find.text('Suggest a gem'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Send suggestion'));
-          await tester.pumpAndSettle();
+      await tester.tap(find.text('Suggest a gem'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send suggestion'));
+      await tester.pumpAndSettle();
 
-          expect(find.text('Please enter the place name.'), findsOneWidget);
-          expect(find.text('Choose a category.'), findsOneWidget);
-          expect(fake.items, isEmpty);
-        });
+      expect(find.text('Please enter the place name.'), findsOneWidget);
+      expect(find.text('Choose a category.'), findsOneWidget);
+      expect(fake.items, isEmpty);
+    });
 
-    testWidgets('a reviewed suggestion shows the note and cannot be edited',
-            (tester) async {
-          await openMySuggestions(tester,
-              FakeSuggestionRepository([pendingSuggestion, addedSuggestion]));
+    testWidgets('a reviewed suggestion shows the note and cannot be edited', (
+      tester,
+    ) async {
+      await openMySuggestions(
+        tester,
+        FakeSuggestionRepository([pendingSuggestion, addedSuggestion]),
+      );
 
-          await tester.tap(find.text('Berat old town'));
-          await tester.pumpAndSettle();
+      await tester.tap(find.text('Berat old town'));
+      await tester.pumpAndSettle();
 
-          expect(find.text('Thanks! Berat old town is now live on Discover.'),
-              findsOneWidget);
-          expect(find.byTooltip('Edit'), findsNothing);
-        });
+      expect(
+        find.text('Thanks! Berat old town is now live on Discover.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Edit'), findsNothing);
+    });
 
-    testWidgets('deleting a pending suggestion asks first, then removes it',
-            (tester) async {
-          final fake = FakeSuggestionRepository([pendingSuggestion]);
-          await openMySuggestions(tester, fake);
+    testWidgets('deleting a pending suggestion asks first, then removes it', (
+      tester,
+    ) async {
+      final fake = FakeSuggestionRepository([pendingSuggestion]);
+      await openMySuggestions(tester, fake);
 
-          await tester.tap(find.text('Ella Rock trail'));
-          await tester.pumpAndSettle();
-          expect(find.byTooltip('Edit'), findsOneWidget); // pending: editable
+      await tester.tap(find.text('Ella Rock trail'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Edit'), findsOneWidget); // pending: editable
 
-          await tester.tap(find.byTooltip('More options'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Delete')); // menu item
-          await tester.pumpAndSettle();
-          expect(find.text('Delete this suggestion?'), findsOneWidget);
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete')); // menu item
+      await tester.pumpAndSettle();
+      expect(find.text('Delete this suggestion?'), findsOneWidget);
 
-          await tester.tap(find.text('Delete')); // dialog button
-          await tester.pumpAndSettle();
-          expect(fake.items, isEmpty);
-          expect(find.text('Share a hidden gem'), findsOneWidget); // back, empty
-        });
+      await tester.tap(find.text('Delete')); // dialog button
+      await tester.pumpAndSettle();
+      expect(fake.items, isEmpty);
+      expect(find.text('Share a hidden gem'), findsOneWidget); // back, empty
+    });
+  });
+
+  group('Picked for you', () {
+    const user = AppUser(
+      uid: 'test',
+      email: 'test@offpath.app',
+      displayName: 'Test',
+    );
+
+    testWidgets('first-time card saves interests and shows picks', (
+      tester,
+    ) async {
+      final interests = FakeInterestsRepository(const []);
+      await pumpApp(tester, user, interests: interests);
+
+      expect(find.text('What do you love?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(InterestChip, 'Adventure'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show my picks'));
+      await tester.pumpAndSettle();
+
+      expect(interests.items, ['adventure']);
+      expect(find.text('Picked for you'), findsOneWidget);
+      expect(find.text('Because you like Adventure'), findsOneWidget);
+    });
+
+    testWidgets('matching places appear with the reason', (tester) async {
+      await pumpApp(
+        tester,
+        user,
+        interests: FakeInterestsRepository(['nature', 'food']),
+      );
+
+      expect(find.text('Picked for you'), findsOneWidget);
+      expect(find.text('Because you like Nature and Food'), findsOneWidget);
+      expect(find.text('What do you love?'), findsNothing);
+    });
+
+    testWidgets('Travel interests sheet in Profile saves the choice', (
+      tester,
+    ) async {
+      final interests = FakeInterestsRepository(const []);
+      await pumpApp(tester, user, interests: interests);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Travel interests'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(InterestChip, 'Food'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(interests.items, ['food']);
+      expect(find.text('Travel interests saved'), findsOneWidget);
+    });
   });
 }
