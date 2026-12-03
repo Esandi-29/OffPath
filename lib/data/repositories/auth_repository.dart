@@ -20,6 +20,10 @@ abstract class AuthRepository {
 
   /// Changes the signed-in user's display name (needs a connection).
   Future<void> updateDisplayName(String name);
+
+  /// Emails a password-reset link. Firebase gives the same result whether
+  /// or not the account exists, so the app never reveals who is registered.
+  Future<void> sendPasswordReset(String email);
 }
 
 /// An auth error with a message that is safe to show to the user.

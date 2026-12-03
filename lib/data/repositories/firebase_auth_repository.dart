@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/app_user.dart';
 import 'auth_repository.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
@@ -15,10 +16,10 @@ class FirebaseAuthRepository implements AuthRepository {
   AppUser? _toAppUser(User? user) => user == null
       ? null
       : AppUser(
-    uid: user.uid,
-    email: user.email ?? '',
-    displayName: user.displayName,
-  );
+          uid: user.uid,
+          email: user.email ?? '',
+          displayName: user.displayName,
+        );
 
   // userChanges() also fires when the display name is updated.
   @override
@@ -82,6 +83,15 @@ class FirebaseAuthRepository implements AuthRepository {
         .catchError((Object e) => debugPrint('Could not save name: $e'));
   }
 
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_messageFor(e)); // e.g. bad email, no internet
+    }
+  }
+
   /// Creates users/{uid} the first time this account is seen.
   /// A failure here must not block sign-in, so it is only logged.
   Future<void> _ensureProfile(User user, {String? name}) async {
@@ -106,14 +116,13 @@ class FirebaseAuthRepository implements AuthRepository {
     'user-disabled' => 'This account has been disabled.',
     'invalid-credential' ||
     'wrong-password' ||
-    'user-not-found' =>
-    'Incorrect email or password.',
+    'user-not-found' => 'Incorrect email or password.',
     'email-already-in-use' => 'An account already exists with this email.',
     'weak-password' => 'Please choose a stronger password.',
     'network-request-failed' =>
-    'No internet connection. Check your connection and try again.',
+      'No internet connection. Check your connection and try again.',
     'too-many-requests' =>
-    'Too many attempts. Please wait a moment and try again.',
+      'Too many attempts. Please wait a moment and try again.',
     _ => 'Something went wrong (${e.code}). Please try again.',
   };
 }

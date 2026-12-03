@@ -63,6 +63,11 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> updateDisplayName(String name) async => updatedName = name;
+
+  String? resetEmail; // where the Forgot password sheet sent the link
+
+  @override
+  Future<void> sendPasswordReset(String email) async => resetEmail = email;
 }
 
 const sampleDestination = Destination(
