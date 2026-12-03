@@ -366,6 +366,44 @@ void main() {
     expect(find.text('Log in'), findsOneWidget);
   });
 
+  group('Forgot password', () {
+    testWidgets('needs an email before sending', (tester) async {
+      final auth = FakeAuthRepository(null);
+      await pumpApp(tester, null, auth: auth);
+
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset your password'), findsOneWidget);
+
+      await tester.tap(find.text('Send reset link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter your email.'), findsOneWidget);
+      expect(auth.resetEmail, isNull);
+    });
+
+    testWidgets('sends the link to the email typed on Login', (tester) async {
+      final auth = FakeAuthRepository(null);
+      await pumpApp(tester, null, auth: auth);
+
+      // Typed on the Login form, then carried into the sheet.
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'traveller@example.com',
+      );
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send reset link'));
+      await tester.pumpAndSettle();
+
+      expect(auth.resetEmail, 'traveller@example.com');
+      expect(find.text('Reset your password'), findsNothing); // sheet closed
+      expect(
+        find.textContaining('a reset link is on its way'),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('Signed-in user sees Discover and can switch tabs', (
     tester,
   ) async {
