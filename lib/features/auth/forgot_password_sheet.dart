@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/save_status.dart';
 import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repository.dart';
 import 'auth_providers.dart';
@@ -26,11 +27,11 @@ class _ForgotPasswordSheet extends ConsumerStatefulWidget {
       _ForgotPasswordSheetState();
 }
 
+// Stateful only for the text controller and form key; sending/error
+// state lives in saveStatusProvider.
 class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
   final _formKey = GlobalKey<FormState>();
   late final _email = TextEditingController(text: widget.initialEmail);
-  bool _sending = false;
-  String? _error; // from Firebase, e.g. no internet
 
   @override
   void dispose() {
@@ -44,12 +45,10 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
     // Read these before the await: the sheet may be gone afterwards.
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final status = ref.read(saveStatusProvider('reset-password').notifier);
     final email = _email.text.trim();
 
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
+    status.start();
     try {
       // Awaited: only the server can send the email.
       await ref.read(authRepositoryProvider).sendPasswordReset(email);
@@ -63,16 +62,14 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
         ),
       );
     } on AuthFailure catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _sending = false;
-        _error = e.message;
-      });
+      if (!mounted) return; // sheet closed while waiting
+      status.fail(e.message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final status = ref.watch(saveStatusProvider('reset-password'));
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -106,14 +103,15 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               validator: Validators.email,
               onFieldSubmitted: (_) => _send(),
             ),
-            if (_error != null) ...[
+            if (status.error != null) ...[
               const SizedBox(height: 4),
-              Text(_error!, style: text.bodyMedium?.copyWith(color: scheme.error)),
+              Text(status.error!,
+                  style: text.bodyMedium?.copyWith(color: scheme.error)),
             ],
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: _sending ? null : _send,
-              child: _sending
+              onPressed: status.saving ? null : _send,
+              child: status.saving
                   ? const SizedBox(
                 width: 20,
                 height: 20,

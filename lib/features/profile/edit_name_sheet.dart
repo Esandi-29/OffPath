@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/save_status.dart';
 import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../auth/auth_providers.dart';
@@ -24,11 +25,11 @@ class _EditNameSheet extends ConsumerStatefulWidget {
   ConsumerState<_EditNameSheet> createState() => _EditNameSheetState();
 }
 
+// Still stateful only for the text controller and form key (they need
+// dispose). The saving/error state lives in saveStatusProvider.
 class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.currentName);
-  bool _saving = false;
-  String? _error; // from Firebase, e.g. no internet
 
   @override
   void dispose() {
@@ -41,27 +42,23 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
     // Read these before the await: the sheet may be gone afterwards.
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final status = ref.read(saveStatusProvider('edit-name').notifier);
 
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    status.start();
     try {
       // Awaited (unlike Firestore writes): Auth needs the server to agree.
       await ref.read(authRepositoryProvider).updateDisplayName(_name.text);
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text('Name updated')));
     } on AuthFailure catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = e.message;
-      });
+      if (!mounted) return; // sheet closed while waiting
+      status.fail(e.message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final status = ref.watch(saveStatusProvider('edit-name'));
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -86,19 +83,20 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
               validator: Validators.name,
               onFieldSubmitted: (_) => _save(),
             ),
-            if (_error != null) ...[
+            if (status.error != null) ...[
               const SizedBox(height: 4),
-              Text(_error!, style: text.bodyMedium?.copyWith(color: scheme.error)),
+              Text(status.error!,
+                  style: text.bodyMedium?.copyWith(color: scheme.error)),
             ],
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
+              onPressed: status.saving ? null : _save,
+              child: status.saving
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
                   : const Text('Save'),
             ),
           ],

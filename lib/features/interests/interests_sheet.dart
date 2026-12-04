@@ -14,21 +14,28 @@ Future<void> showInterestsSheet(BuildContext context, List<String> current) {
   );
 }
 
-class _InterestsSheet extends ConsumerStatefulWidget {
-  const _InterestsSheet({required this.initial});
-
-  final List<String> initial;
-
+/// The chips ticked in the open sheet. null = not changed yet, so the
+/// sheet shows the saved interests. Reset each time the sheet closes.
+class _ChosenInterests extends Notifier<List<String>?> {
   @override
-  ConsumerState<_InterestsSheet> createState() => _InterestsSheetState();
+  List<String>? build() => null;
+
+  void set(List<String> chosen) => state = chosen;
 }
 
-class _InterestsSheetState extends ConsumerState<_InterestsSheet> {
-  late List<String> _chosen = widget.initial;
+final _chosenInterestsProvider =
+NotifierProvider.autoDispose<_ChosenInterests, List<String>?>(
+  _ChosenInterests.new,
+);
 
-  void _save() {
+class _InterestsSheet extends ConsumerWidget {
+  const _InterestsSheet({required this.initial});
+
+  final List<String> initial; // the saved interests
+
+  void _save(BuildContext context, WidgetRef ref, List<String> chosen) {
     final messenger = ScaffoldMessenger.of(context);
-    saveInterests(ref, _chosen); // not awaited: works offline
+    saveInterests(ref, chosen); // not awaited: works offline
     Navigator.pop(context);
     messenger.showSnackBar(
       const SnackBar(content: Text('Travel interests saved')),
@@ -36,7 +43,8 @@ class _InterestsSheetState extends ConsumerState<_InterestsSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chosen = ref.watch(_chosenInterestsProvider) ?? initial;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
@@ -55,11 +63,15 @@ class _InterestsSheetState extends ConsumerState<_InterestsSheet> {
             ),
             const SizedBox(height: 20),
             InterestPicker(
-              selected: _chosen.toSet(),
-              onChanged: (chosen) => setState(() => _chosen = chosen),
+              selected: chosen.toSet(),
+              onChanged: (list) =>
+                  ref.read(_chosenInterestsProvider.notifier).set(list),
             ),
             const SizedBox(height: 24),
-            FilledButton(onPressed: _save, child: const Text('Save')),
+            FilledButton(
+              onPressed: () => _save(context, ref, chosen),
+              child: const Text('Save'),
+            ),
           ],
         ),
       ),
