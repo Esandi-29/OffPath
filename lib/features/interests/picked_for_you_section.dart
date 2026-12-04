@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/categories.dart';
+import '../../core/utils/screen_choice.dart';
 import '../../core/theme/offpath_colors.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/section_header.dart';
@@ -24,8 +25,9 @@ class PickedForYouSection extends ConsumerWidget {
     return interests.when(
       loading: () => const SizedBox.shrink(),
       error: (error, stackTrace) => const SizedBox.shrink(),
-      data: (chosen) =>
-      chosen.isEmpty ? const _FirstTimeCard() : _PicksRow(interests: chosen),
+      data: (chosen) => chosen.isEmpty
+          ? const _FirstTimeCard()
+          : _PicksRow(interests: chosen),
     );
   }
 }
@@ -58,7 +60,7 @@ class _PicksRow extends ConsumerWidget {
             padding: side,
             child: Text(
               'Because you like '
-                  '${joinWithAnd(categoryLabelsFor(interests))}',
+              '${joinWithAnd(categoryLabelsFor(interests))}',
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
@@ -77,8 +79,7 @@ class _PicksRow extends ConsumerWidget {
                   child: SavedDestinationCard(
                     destination: destination,
                     height: 260,
-                    onTap: () =>
-                        context.push('/destination/${destination.id}'),
+                    onTap: () => context.push('/destination/${destination.id}'),
                     topLeft: _Tags(
                       categories: matchingCategories(destination, interests),
                     ),
@@ -125,6 +126,12 @@ class _Tags extends StatelessWidget {
   }
 }
 
+/// Interests ticked on the first-time card, before they are saved.
+final _chosenProvider =
+    NotifierProvider.autoDispose<ScreenChoice<List<String>>, List<String>>(
+      () => ScreenChoice(const []),
+    );
+
 /// First-time card: pick interests right here on Discover (mockup 23).
 class _FirstTimeCard extends ConsumerStatefulWidget {
   const _FirstTimeCard();
@@ -134,10 +141,9 @@ class _FirstTimeCard extends ConsumerStatefulWidget {
 }
 
 class _FirstTimeCardState extends ConsumerState<_FirstTimeCard> {
-  List<String> _chosen = const [];
-
   @override
   Widget build(BuildContext context) {
+    final chosen = ref.watch(_chosenProvider);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final colours = context.offPath;
@@ -171,8 +177,9 @@ class _FirstTimeCardState extends ConsumerState<_FirstTimeCard> {
             ),
             const SizedBox(height: 16),
             InterestPicker(
-              selected: _chosen.toSet(),
-              onChanged: (chosen) => setState(() => _chosen = chosen),
+              selected: chosen.toSet(),
+              onChanged: (list) =>
+                  ref.read(_chosenProvider.notifier).select(list),
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -180,8 +187,9 @@ class _FirstTimeCardState extends ConsumerState<_FirstTimeCard> {
               child: FilledButton(
                 // Saving makes interestsProvider update, which swaps this
                 // card for the Picked for you row.
-                onPressed:
-                _chosen.isEmpty ? null : () => saveInterests(ref, _chosen),
+                onPressed: chosen.isEmpty
+                    ? null
+                    : () => saveInterests(ref, chosen),
                 child: const Text('Show my picks'),
               ),
             ),

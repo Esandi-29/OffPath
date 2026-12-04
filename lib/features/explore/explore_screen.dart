@@ -2,11 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/screen_choice.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/message_view.dart';
 import '../destination/destination_providers.dart';
 import '../saved/saved_destination_card.dart';
 import 'destination_search.dart';
+
+/// Search text and category chip chosen on Explore.
+final _queryProvider =
+    NotifierProvider.autoDispose<ScreenChoice<String>, String>(
+      () => ScreenChoice(''),
+    );
+final _categoryProvider =
+    NotifierProvider.autoDispose<ScreenChoice<String>, String>(
+      () => ScreenChoice('all'),
+    );
 
 /// Search and filter all destinations.
 class ExploreScreen extends ConsumerStatefulWidget {
@@ -18,8 +29,8 @@ class ExploreScreen extends ConsumerStatefulWidget {
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final _search = TextEditingController();
-  String _query = '';
-  String _category = 'all';
+  String get _query => ref.watch(_queryProvider);
+  String get _category => ref.watch(_categoryProvider);
 
   static const _categories = [
     ('all', 'All'),
@@ -37,7 +48,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   void _clearSearch() {
     _search.clear();
-    setState(() => _query = '');
+    ref.read(_queryProvider.notifier).select('');
   }
 
   @override
@@ -53,17 +64,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             child: TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
-              onChanged: (value) => setState(() => _query = value),
+              onChanged: (value) =>
+                  ref.read(_queryProvider.notifier).select(value),
               decoration: InputDecoration(
                 hintText: 'Search places, countries, cultures…',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.close),
-                  onPressed: _clearSearch,
-                ),
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearSearch,
+                      ),
               ),
             ),
           ),
@@ -80,7 +92,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   label: label,
                   categoryId: id,
                   selected: _category == id,
-                  onTap: () => setState(() => _category = id),
+                  onTap: () => ref.read(_categoryProvider.notifier).select(id),
                 );
               },
             ),
@@ -112,7 +124,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         message: _query.isEmpty
                             ? 'No destinations in this category yet.'
                             : 'Nothing found for "${_query.trim()}". '
-                            'Try a country, region or category.',
+                                  'Try a country, region or category.',
                         actionLabel: _query.isEmpty ? null : 'Clear search',
                         onAction: _clearSearch,
                       ),
@@ -122,7 +134,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           onPressed: () => context.push('/suggestions/new'),
                           icon: const Icon(Icons.lightbulb_outline),
                           label: const Text(
-                              "Can't find it? Suggest a hidden gem"),
+                            "Can't find it? Suggest a hidden gem",
+                          ),
                         ),
                     ],
                   );
@@ -130,11 +143,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 return ListView.separated(
                   // Swiping the list hides the keyboard.
                   keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   itemCount: results.length + 1,
                   separatorBuilder: (context, index) =>
-                  const SizedBox(height: 16),
+                      const SizedBox(height: 16),
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       final count = results.length;

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offpath/core/utils/form_submitted.dart';
+import 'package:offpath/core/utils/screen_choice.dart';
 import 'package:offpath/core/utils/save_status.dart';
 
 void main() {
@@ -32,5 +33,18 @@ void main() {
     expect(container.read(formSubmittedProvider('trip')), isTrue);
     // Another form keeps its own flag.
     expect(container.read(formSubmittedProvider('activity')), isFalse);
+  });
+
+  test('ScreenChoice starts at its first value and changes on select', () {
+    final choice = NotifierProvider.autoDispose<ScreenChoice<String>, String>(
+      () => ScreenChoice('all'),
+    );
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.listen(choice, (_, _) {});
+
+    expect(container.read(choice), 'all');
+    container.read(choice.notifier).select('food');
+    expect(container.read(choice), 'food');
   });
 }

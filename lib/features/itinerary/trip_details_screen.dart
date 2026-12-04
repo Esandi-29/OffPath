@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/screen_choice.dart';
 import '../../core/theme/offpath_colors.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/network_photo.dart';
@@ -47,17 +48,21 @@ class TripDetailsScreen extends ConsumerWidget {
       ),
       data: (trip) => trip == null
           ? Scaffold(
-        appBar: AppBar(),
-        body: const MessageView(
-          icon: Icons.luggage_outlined,
-          title: 'Trip not found',
-          message: 'It may have been deleted.',
-        ),
-      )
+              appBar: AppBar(),
+              body: const MessageView(
+                icon: Icons.luggage_outlined,
+                title: 'Trip not found',
+                message: 'It may have been deleted.',
+              ),
+            )
           : _TripDetailsView(trip: trip),
     );
   }
 }
+
+/// The day chip selected on Trip details, keyed by the day it starts on.
+final _selectedDayProvider = NotifierProvider.autoDispose
+    .family<ScreenChoice<int>, int, int>((startDay) => ScreenChoice(startDay));
 
 class _TripDetailsView extends ConsumerStatefulWidget {
   const _TripDetailsView({required this.trip});
@@ -69,18 +74,17 @@ class _TripDetailsView extends ConsumerStatefulWidget {
 }
 
 class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
-  late int _selectedDay;
-
-  @override
-  void initState() {
-    super.initState();
-    // Start on today's day during the trip, otherwise on Day 1.
+  /// Start on today's day during the trip, otherwise on Day 1.
+  int get _startDay {
     final trip = widget.trip;
     final today = DateTime.now();
-    _selectedDay = trip.statusOn(today) == TripStatus.happeningNow
-        ? 1 - trip.daysUntilStart(today) // e.g. started 2 days ago → Day 3
+    return trip.statusOn(today) == TripStatus.happeningNow
+        ? 1 -
+              trip.daysUntilStart(today) // e.g. started 2 days ago → Day 3
         : 1;
   }
+
+  int get _selectedDay => ref.watch(_selectedDayProvider(_startDay));
 
   void _addActivity(int day) =>
       showAddActivitySheet(context, trip: widget.trip, day: day);
@@ -93,7 +97,7 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
     final day = _selectedDay.clamp(1, dayCount);
     final activities = ref.watch(activitiesProvider(trip.id));
     final dayActivities = activities.whenData(
-          (all) => activitiesForDay(all, day, dayCount),
+      (all) => activitiesForDay(all, day, dayCount),
     );
     final hasActivities = dayActivities.value?.isNotEmpty ?? false;
     final scheme = Theme.of(context).colorScheme;
@@ -101,12 +105,12 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
     return Scaffold(
       floatingActionButton: hasActivities
           ? FloatingActionButton.extended(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        onPressed: () => _addActivity(day),
-        icon: const Icon(Icons.add),
-        label: const Text('Add activity'),
-      )
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              onPressed: () => _addActivity(day),
+              icon: const Icon(Icons.add),
+              label: const Text('Add activity'),
+            )
           : null,
       body: CustomScrollView(
         slivers: [
@@ -117,7 +121,9 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
             child: _DayChips(
               trip: trip,
               selectedDay: day,
-              onSelected: (selected) => setState(() => _selectedDay = selected),
+              onSelected: (selected) => ref
+                  .read(_selectedDayProvider(_startDay).notifier)
+                  .select(selected),
             ),
           ),
           ...dayActivities.when<List<Widget>>(
@@ -142,24 +148,27 @@ class _TripDetailsViewState extends ConsumerState<_TripDetailsView> {
             ],
             data: (list) => list.isEmpty
                 ? [
-              SliverToBoxAdapter(
-                child: _EmptyDay(onAdd: () => _addActivity(day)),
-              ),
-            ]
+                    SliverToBoxAdapter(
+                      child: _EmptyDay(onAdd: () => _addActivity(day)),
+                    ),
+                  ]
                 : [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 16, 112),
-                sliver: SliverList.builder(
-                  itemCount: list.length,
-                  itemBuilder: (context, index) => TimelineTile(
-                    timeLabel: formatActivityTime(list[index].minutes),
-                    isFirst: index == 0,
-                    isLast: index == list.length - 1,
-                    child: _ActivityCard(tripId: trip.id, activity: list[index]),
-                  ),
-                ),
-              ),
-            ],
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 16, 112),
+                      sliver: SliverList.builder(
+                        itemCount: list.length,
+                        itemBuilder: (context, index) => TimelineTile(
+                          timeLabel: formatActivityTime(list[index].minutes),
+                          isFirst: index == 0,
+                          isLast: index == list.length - 1,
+                          child: _ActivityCard(
+                            tripId: trip.id,
+                            activity: list[index],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
           ),
         ],
       ),
@@ -179,8 +188,10 @@ class _Header extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete this trip?'),
-        content: Text('"${trip.title}" and its itinerary will be removed. '
-            "This can't be undone."),
+        content: Text(
+          '"${trip.title}" and its itinerary will be removed. '
+          "This can't be undone.",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -321,7 +332,7 @@ class _Header extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${trip.place} · '
-                        '${formatTripDates(trip.startDate, trip.endDate)}',
+                    '${formatTripDates(trip.startDate, trip.endDate)}',
                     style: text.bodyMedium?.copyWith(color: Colors.white70),
                   ),
                 ],
@@ -392,8 +403,11 @@ class _NotesCard extends StatelessWidget {
                 color: lime.withValues(alpha: 0.25),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.sticky_note_2_outlined,
-                  color: scheme.onSurface, size: 20),
+              child: Icon(
+                Icons.sticky_note_2_outlined,
+                color: scheme.onSurface,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -402,8 +416,9 @@ class _NotesCard extends StatelessWidget {
                 children: [
                   Text(
                     'Trip notes',
-                    style: text.labelMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(notes, style: text.bodyMedium),
@@ -569,12 +584,18 @@ class _EmptyDay extends StatelessWidget {
             CircleAvatar(
               radius: 28,
               backgroundColor: lime.withValues(alpha: 0.25),
-              child: Icon(Icons.event_note_outlined,
-                  color: scheme.onSurface, size: 26),
+              child: Icon(
+                Icons.event_note_outlined,
+                color: scheme.onSurface,
+                size: 26,
+              ),
             ),
             const SizedBox(height: 12),
-            Text('Nothing planned for this day',
-                style: text.titleMedium, textAlign: TextAlign.center),
+            Text(
+              'Nothing planned for this day',
+              style: text.titleMedium,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 4),
             Text(
               'Add an experience or your own plan.',

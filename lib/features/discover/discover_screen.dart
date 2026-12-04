@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/screen_choice.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/collection_tile.dart';
 import '../../core/widgets/section_header.dart';
@@ -13,6 +14,12 @@ import '../../core/data/collections.dart';
 import '../saved/saved_destination_card.dart';
 import '../../core/widgets/message_view.dart';
 
+/// Category chip chosen on Discover ('all' = no filter).
+final _categoryProvider =
+    NotifierProvider.autoDispose<ScreenChoice<String>, String>(
+      () => ScreenChoice('all'),
+    );
+
 /// Home screen: greeting, search entry, featured gems, collections and the
 /// full list filtered by category. Data comes live from Firestore.
 class DiscoverScreen extends ConsumerStatefulWidget {
@@ -23,7 +30,7 @@ class DiscoverScreen extends ConsumerStatefulWidget {
 }
 
 class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
-  String _category = 'all';
+  String get _category => ref.watch(_categoryProvider);
 
   static const _pagePadding = EdgeInsets.symmetric(horizontal: 16);
 
@@ -182,7 +189,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 label: label,
                 categoryId: id,
                 selected: _category == id,
-                onTap: () => setState(() => _category = id),
+                onTap: () => ref.read(_categoryProvider.notifier).select(id),
               );
             },
           ),

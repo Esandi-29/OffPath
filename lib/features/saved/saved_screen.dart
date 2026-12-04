@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/offpath_colors.dart';
+import '../../core/utils/screen_choice.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/network_photo.dart';
@@ -11,6 +12,12 @@ import '../auth/auth_providers.dart';
 import 'saved_providers.dart';
 
 enum _SavedFilter { all, destinations, experiences }
+
+/// Filter chip chosen on Saved.
+final _filterProvider =
+    NotifierProvider.autoDispose<ScreenChoice<_SavedFilter>, _SavedFilter>(
+      () => ScreenChoice(_SavedFilter.all),
+    );
 
 /// Saved tab: everything the user has hearted, newest first, with
 /// All / Destinations / Experiences filters. Unsaving offers Undo.
@@ -22,7 +29,7 @@ class SavedScreen extends ConsumerStatefulWidget {
 }
 
 class _SavedScreenState extends ConsumerState<SavedScreen> {
-  _SavedFilter _filter = _SavedFilter.all;
+  _SavedFilter get _filter => ref.watch(_filterProvider);
 
   void _open(SavedItem item) {
     // Experiences open their destination on the Experiences tab.
@@ -68,9 +75,8 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
           actionLabel: 'Try again',
           onAction: () => ref.invalidate(savedItemsProvider),
         ),
-        data: (items) => items.isEmpty
-            ? const _EmptySaved()
-            : _buildList(items),
+        data: (items) =>
+            items.isEmpty ? const _EmptySaved() : _buildList(items),
       ),
     );
   }
@@ -94,11 +100,17 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
             children: [
               _chip(_SavedFilter.all, 'All', items.length),
               const SizedBox(width: 8),
-              _chip(_SavedFilter.destinations, 'Destinations',
-                  destinations.length),
+              _chip(
+                _SavedFilter.destinations,
+                'Destinations',
+                destinations.length,
+              ),
               const SizedBox(width: 8),
-              _chip(_SavedFilter.experiences, 'Experiences',
-                  experiences.length),
+              _chip(
+                _SavedFilter.experiences,
+                'Experiences',
+                experiences.length,
+              ),
             ],
           ),
         ),
@@ -137,11 +149,11 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
   }
 
   Widget _chip(_SavedFilter filter, String label, int count) => CategoryChip(
-        label: '$label ($count)',
-        categoryId: 'all', // brand purple when selected
-        selected: _filter == filter,
-        onTap: () => setState(() => _filter = filter),
-      );
+    label: '$label ($count)',
+    categoryId: 'all', // brand purple when selected
+    selected: _filter == filter,
+    onTap: () => ref.read(_filterProvider.notifier).select(filter),
+  );
 }
 
 /// One saved item: thumbnail, title, type + place, pink heart.

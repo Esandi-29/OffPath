@@ -4,12 +4,20 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/offpath_colors.dart';
+import '../../core/utils/screen_choice.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/network_photo.dart';
 import '../../data/models/suggestion.dart';
 import 'suggestion_providers.dart';
 import 'suggestion_style.dart';
+
+/// Status filter chosen on My suggestions (null = All).
+final _filterProvider =
+    NotifierProvider.autoDispose<
+      ScreenChoice<SuggestionStatus?>,
+      SuggestionStatus?
+    >(() => ScreenChoice(null));
 
 /// Profile → My suggestions: every hidden gem the user has sent, newest
 /// first, filtered by status (mockups 17 and 18).
@@ -22,7 +30,7 @@ class MySuggestionsScreen extends ConsumerStatefulWidget {
 }
 
 class _MySuggestionsScreenState extends ConsumerState<MySuggestionsScreen> {
-  SuggestionStatus? _filter; // null = All
+  SuggestionStatus? get _filter => ref.watch(_filterProvider); // null = All
 
   void _suggest() => context.push('/suggestions/new');
 
@@ -45,12 +53,12 @@ class _MySuggestionsScreenState extends ConsumerState<MySuggestionsScreen> {
       // there's something in the list.
       floatingActionButton: hasAny
           ? FloatingActionButton.extended(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        onPressed: _suggest,
-        icon: const Icon(Icons.add),
-        label: const Text('Suggest a gem'),
-      )
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              onPressed: _suggest,
+              icon: const Icon(Icons.add),
+              label: const Text('Suggest a gem'),
+            )
           : null,
       body: suggestions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -62,7 +70,7 @@ class _MySuggestionsScreenState extends ConsumerState<MySuggestionsScreen> {
           onAction: () => ref.invalidate(suggestionsProvider),
         ),
         data: (all) =>
-        all.isEmpty ? _EmptySuggestions(onSuggest: _suggest) : _list(all),
+            all.isEmpty ? _EmptySuggestions(onSuggest: _suggest) : _list(all),
       ),
     );
   }
@@ -74,13 +82,12 @@ class _MySuggestionsScreenState extends ConsumerState<MySuggestionsScreen> {
         ? all
         : all.where((s) => s.status == _filter).toList();
 
-    Widget chip(SuggestionStatus? status, String label, int n) =>
-        CategoryChip(
-          label: '$label $n',
-          categoryId: 'all', // brand purple when selected
-          selected: _filter == status,
-          onTap: () => setState(() => _filter = status),
-        );
+    Widget chip(SuggestionStatus? status, String label, int n) => CategoryChip(
+      label: '$label $n',
+      categoryId: 'all', // brand purple when selected
+      selected: _filter == status,
+      onTap: () => ref.read(_filterProvider.notifier).select(status),
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), // room for the button
@@ -90,12 +97,21 @@ class _MySuggestionsScreenState extends ConsumerState<MySuggestionsScreen> {
           runSpacing: 8,
           children: [
             chip(null, 'All', all.length),
-            chip(SuggestionStatus.pending, 'Pending',
-                count(SuggestionStatus.pending)),
-            chip(SuggestionStatus.added, 'Added',
-                count(SuggestionStatus.added)),
-            chip(SuggestionStatus.notAdded, 'Not added',
-                count(SuggestionStatus.notAdded)),
+            chip(
+              SuggestionStatus.pending,
+              'Pending',
+              count(SuggestionStatus.pending),
+            ),
+            chip(
+              SuggestionStatus.added,
+              'Added',
+              count(SuggestionStatus.added),
+            ),
+            chip(
+              SuggestionStatus.notAdded,
+              'Not added',
+              count(SuggestionStatus.notAdded),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -167,14 +183,16 @@ class _SuggestionRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${suggestion.country} · ${suggestion.categoryLabel}',
-                      style: text.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     if (sent != null)
                       Text(
                         'Sent ${DateFormat('d MMM y').format(sent)}',
-                        style: text.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),
@@ -214,15 +232,18 @@ class _EmptySuggestions extends StatelessWidget {
                 color: yellow.withValues(alpha: 0.3),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.lightbulb_outline,
-                  size: 44, color: context.offPath.onAccent),
+              child: Icon(
+                Icons.lightbulb_outline,
+                size: 44,
+                color: context.offPath.onAccent,
+              ),
             ),
             const SizedBox(height: 20),
             Text('Share a hidden gem', style: text.titleLarge),
             const SizedBox(height: 8),
             Text(
               "Know a quiet place travellers miss? Suggest it and we'll "
-                  'review it.',
+              'review it.',
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
