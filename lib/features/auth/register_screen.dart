@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/validators.dart';
 import 'auth_controller.dart';
+import 'hide_password_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -17,7 +18,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  bool _hidePassword = true;
 
   @override
   void dispose() {
@@ -39,6 +39,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hidePassword = ref.watch(hidePasswordProvider('login'));
     ref.listen(authControllerProvider, (previous, next) {
       if (next.hasError && !next.isLoading) {
         ScaffoldMessenger.of(context)
@@ -85,7 +86,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _password,
-                  obscureText: _hidePassword,
+                  obscureText: hidePassword,
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
@@ -94,12 +95,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       tooltip:
-                      _hidePassword ? 'Show password' : 'Hide password',
-                      icon: Icon(_hidePassword
+                      hidePassword ? 'Show password' : 'Hide password',
+                      icon: Icon(hidePassword
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined),
-                      onPressed: () =>
-                          setState(() => _hidePassword = !_hidePassword),
+                      onPressed: () => ref
+                          .read(hidePasswordProvider('register').notifier)
+                          .flip(),
                     ),
                   ),
                   validator: Validators.newPassword,
@@ -107,7 +109,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _confirm,
-                  obscureText: _hidePassword,
+                  obscureText: hidePassword,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
                   decoration: const InputDecoration(

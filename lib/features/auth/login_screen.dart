@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/validators.dart';
 import 'auth_controller.dart';
 import 'forgot_password_sheet.dart';
+import 'hide_password_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -17,7 +18,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _hidePassword = true;
 
   @override
   void dispose() {
@@ -37,6 +37,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hidePassword = ref.watch(hidePasswordProvider('login'));
     // Show a message whenever sign-in fails.
     ref.listen(authControllerProvider, (previous, next) {
       if (next.hasError && !next.isLoading) {
@@ -86,7 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _password,
-                    obscureText: _hidePassword,
+                    obscureText: hidePassword,
                     autofillHints: const [AutofillHints.password],
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _submit(),
@@ -95,12 +96,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         tooltip:
-                        _hidePassword ? 'Show password' : 'Hide password',
-                        icon: Icon(_hidePassword
+                        hidePassword ? 'Show password' : 'Hide password',
+                        icon: Icon(hidePassword
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined),
-                        onPressed: () =>
-                            setState(() => _hidePassword = !_hidePassword),
+                        onPressed: () => ref
+                            .read(hidePasswordProvider('login').notifier)
+                            .flip(),
                       ),
                     ),
                     validator: Validators.loginPassword,

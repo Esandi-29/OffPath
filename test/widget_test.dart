@@ -366,6 +366,14 @@ void main() {
     expect(find.text('Log in'), findsOneWidget);
   });
 
+  testWidgets('Login password can be shown and hidden', (tester) async {
+    await pumpApp(tester, null);
+
+    expect(find.byTooltip('Show password'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+  });
   group('Forgot password', () {
     testWidgets('needs an email before sending', (tester) async {
       final auth = FakeAuthRepository(null);
