@@ -39,7 +39,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hidePassword = ref.watch(hidePasswordProvider('login'));
+    final hidePassword = ref.watch(hidePasswordProvider('register'));
     ref.listen(authControllerProvider, (previous, next) {
       if (next.hasError && !next.isLoading) {
         ScaffoldMessenger.of(context)
