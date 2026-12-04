@@ -1,22 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/offpath_logo.dart';
+
 /// Shown briefly at start-up while Firebase restores the signed-in user.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    return const Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.landscape_rounded, size: 64, color: scheme.primary),
-            const SizedBox(height: 8),
-            Text('OffPath', style: Theme.of(context).textTheme.headlineLarge),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
+            OffPathLogo(width: 200),
+            SizedBox(height: 32),
+            CircularProgressIndicator(),
           ],
         ),
       ),

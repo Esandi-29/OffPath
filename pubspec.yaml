@@ -70,6 +70,7 @@ flutter:
 
   assets:
     - assets/data/destinations.json
+    - assets/images/
 
   fonts:
     - family: PlusJakartaSans

@@ -6,6 +6,7 @@ import '../../core/utils/validators.dart';
 import 'auth_controller.dart';
 import 'forgot_password_sheet.dart';
 import 'hide_password_provider.dart';
+import '../../core/widgets/offpath_logo.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -61,16 +62,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.landscape_rounded, size: 56, color: scheme.primary),
-                  const SizedBox(height: 8),
-                  Text('OffPath',
-                      textAlign: TextAlign.center, style: text.headlineLarge),
+                  const Center(child: OffPathLogo(width: 180)),
                   const SizedBox(height: 4),
                   Text(
                     'Welcome back, traveller',
                     textAlign: TextAlign.center,
-                    style: text.bodyLarge
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 32),
                   TextFormField(
@@ -95,11 +94,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       labelText: 'Password',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
-                        tooltip:
-                        hidePassword ? 'Show password' : 'Hide password',
-                        icon: Icon(hidePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
+                        tooltip: hidePassword
+                            ? 'Show password'
+                            : 'Hide password',
+                        icon: Icon(
+                          hidePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                         onPressed: () => ref
                             .read(hidePasswordProvider('login').notifier)
                             .flip(),
@@ -121,15 +123,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: isLoading ? null : _submit,
                     child: isLoading
                         ? const SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
+                            dimension: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
                         : const Text('Log in'),
                   ),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed:
-                    isLoading ? null : () => context.push('/register'),
+                    onPressed: isLoading
+                        ? null
+                        : () => context.push('/register'),
                     child: const Text('New to OffPath? Create an account'),
                   ),
                 ],
