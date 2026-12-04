@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/countries.dart';
+import '../../core/utils/form_submitted.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/message_view.dart';
 import '../../data/models/suggestion.dart';
 import '../auth/auth_providers.dart';
 import 'suggestion_providers.dart';
 import 'suggestion_style.dart';
+
 
 /// "Suggest a gem" form for a new suggestion, or for editing a pending one
 /// (mockup 19).
@@ -72,7 +74,6 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
   late String? _category = widget.existing?.category;
 
   bool get _editing => widget.existing != null;
-  bool _submitted = false; // after the first Send, errors update as you type
 
   @override
   void dispose() {
@@ -84,7 +85,7 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
   }
 
   void _send() {
-    setState(() => _submitted = true);
+    ref.read(formSubmittedProvider('suggestion').notifier).mark();
     if (!_formKey.currentState!.validate()) return;
     final uid = ref.read(authStateProvider).value?.uid;
     if (uid == null) return;
@@ -115,6 +116,7 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
 
   @override
   Widget build(BuildContext context) {
+    final submitted = ref.watch(formSubmittedProvider('suggestion'));
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -134,7 +136,7 @@ class _SuggestionFormState extends ConsumerState<_SuggestionForm> {
       ),
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
+        autovalidateMode: submitted
             ? AutovalidateMode.onUserInteraction
             : AutovalidateMode.disabled,
         child: ListView(

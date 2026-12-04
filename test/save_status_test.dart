@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offpath/core/utils/form_submitted.dart';
 import 'package:offpath/core/utils/save_status.dart';
 
 void main() {
@@ -19,5 +20,17 @@ void main() {
     final now = container.read(saveStatusProvider('test'));
     expect(now.saving, isFalse);
     expect(now.error, 'No internet connection.');
+  });
+
+  test('a form counts as submitted only after mark()', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.listen(formSubmittedProvider('trip'), (_, _) {});
+
+    expect(container.read(formSubmittedProvider('trip')), isFalse);
+    container.read(formSubmittedProvider('trip').notifier).mark();
+    expect(container.read(formSubmittedProvider('trip')), isTrue);
+    // Another form keeps its own flag.
+    expect(container.read(formSubmittedProvider('activity')), isFalse);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/form_submitted.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/network_photo.dart';
@@ -40,7 +41,10 @@ class ActivityFormScreen extends ConsumerWidget {
     Scaffold message(String title, String text) => Scaffold(
       appBar: AppBar(leading: const _CloseButton()),
       body: MessageView(
-          icon: Icons.event_busy_outlined, title: title, message: text),
+        icon: Icons.event_busy_outlined,
+        title: title,
+        message: text,
+      ),
     );
     Scaffold loading() => Scaffold(
       appBar: AppBar(leading: const _CloseButton()),
@@ -49,8 +53,10 @@ class ActivityFormScreen extends ConsumerWidget {
 
     // Wait for the trip (and, when editing, its activities) first.
     if (trip.hasError || (editing && activities.hasError)) {
-      return message("Couldn't load the form",
-          'Check your connection and try again.');
+      return message(
+        "Couldn't load the form",
+        'Check your connection and try again.',
+      );
     }
     if (!trip.hasValue || (editing && !activities.hasValue)) return loading();
     final loadedTrip = trip.requireValue;
@@ -60,8 +66,7 @@ class ActivityFormScreen extends ConsumerWidget {
 
     Activity? existing;
     if (editing) {
-      final matches =
-      activities.requireValue.where((a) => a.id == activityId);
+      final matches = activities.requireValue.where((a) => a.id == activityId);
       if (matches.isEmpty) {
         return message('Activity not found', 'It may have been deleted.');
       }
@@ -72,8 +77,9 @@ class ActivityFormScreen extends ConsumerWidget {
     final linkedId = existing?.experienceId ?? experienceId;
     Experience? experience;
     if (linkedId != null) {
-      final experiences =
-      ref.watch(experiencesProvider(loadedTrip.destinationId));
+      final experiences = ref.watch(
+        experiencesProvider(loadedTrip.destinationId),
+      );
       if (experiences.isLoading) return loading();
       for (final e in experiences.value ?? const <Experience>[]) {
         if (e.id == linkedId) experience = e;
@@ -106,15 +112,32 @@ class _ActivityForm extends ConsumerStatefulWidget {
   ConsumerState<_ActivityForm> createState() => _ActivityFormState();
 }
 
+/// The activity's time in minutes after midnight (null = no time).
+/// Keyed by the starting time, which is also its first value, so a new
+/// activity starts empty and an edited one starts with its saved time.
+class _ActivityTime extends Notifier<int?> {
+  _ActivityTime(this.initial);
+
+  final int? initial;
+
+  @override
+  int? build() => initial;
+
+  void set(int minutes) => state = minutes;
+
+  void clear() => state = null;
+}
+
+final _activityTimeProvider = NotifierProvider.autoDispose
+    .family<_ActivityTime, int?, int?>(_ActivityTime.new);
+
 class _ActivityFormState extends ConsumerState<_ActivityForm> {
   final _formKey = GlobalKey<FormState>();
-  // Errors stay hidden until the first Save; after that each field
-  // re-checks itself as the user types, so fixed errors disappear.
-  bool _submitted = false;
   late final TextEditingController _title;
   late final TextEditingController _note;
   late int _day;
-  int? _minutes; // null = no time
+
+  int? get _initialMinutes => widget.existing?.minutes;
 
   @override
   void initState() {
@@ -124,9 +147,10 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       text: activity?.title ?? widget.experience?.title ?? '',
     );
     _note = TextEditingController(text: activity?.note ?? '');
-    _day = (activity?.dayNumber ?? widget.initialDay)
-        .clamp(1, widget.trip.dayCount);
-    _minutes = activity?.minutes;
+    _day = (activity?.dayNumber ?? widget.initialDay).clamp(
+      1,
+      widget.trip.dayCount,
+    );
   }
 
   @override
@@ -137,7 +161,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
   }
 
   Future<void> _pickTime() async {
-    final current = _minutes;
+    final current = ref.read(_activityTimeProvider(_initialMinutes));
     final picked = await showTimePicker(
       context: context,
       initialTime: current == null
@@ -149,14 +173,16 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
         child: child!,
       ),
     );
-    if (picked == null) return; // cancelled
-    setState(() => _minutes = picked.hour * 60 + picked.minute);
+    if (picked == null || !mounted) return; // cancelled or screen closed
+    ref
+        .read(_activityTimeProvider(_initialMinutes).notifier)
+        .set(picked.hour * 60 + picked.minute);
   }
 
   String? get _uid => ref.read(authStateProvider).value?.uid;
 
   void _save() {
-    setState(() => _submitted = true);
+    ref.read(formSubmittedProvider('activity').notifier).mark();
     if (!_formKey.currentState!.validate()) return;
     final uid = _uid;
     if (uid == null) return;
@@ -167,7 +193,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       id: existing?.id ?? '',
       dayNumber: _day,
       title: _title.text.trim(),
-      minutes: _minutes,
+      minutes: ref.read(_activityTimeProvider(_initialMinutes)),
       note: _note.text.trim(),
       experienceId: existing?.experienceId ?? experience?.id,
       photoUrl: existing?.photoUrl ?? experience?.photo.url ?? '',
@@ -183,9 +209,11 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
 
     final messenger = ScaffoldMessenger.of(context);
     context.pop();
-    messenger.showSnackBar(SnackBar(
-      content: Text(existing == null ? 'Activity added' : 'Activity updated'),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(existing == null ? 'Activity added' : 'Activity updated'),
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -194,8 +222,10 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete this activity?'),
-        content: Text('"${existing.title}" will be removed from your '
-            "itinerary. This can't be undone."),
+        content: Text(
+          '"${existing.title}" will be removed from your '
+          "itinerary. This can't be undone.",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -226,7 +256,10 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
+    final submitted = ref.watch(formSubmittedProvider('activity'));
+    final minutes = ref.watch(_activityTimeProvider(_initialMinutes));
     final scheme = Theme.of(context).colorScheme;
     final editing = widget.existing != null;
     final trip = widget.trip;
@@ -252,7 +285,9 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: scheme.error,
-                    side: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
+                    side: BorderSide(
+                      color: scheme.error.withValues(alpha: 0.4),
+                    ),
                   ),
                   onPressed: _delete,
                   icon: const Icon(Icons.delete_outline),
@@ -265,7 +300,7 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
       ),
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
+        autovalidateMode: submitted
             ? AutovalidateMode.onUserInteraction
             : AutovalidateMode.disabled,
         child: ListView(
@@ -310,20 +345,24 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               borderRadius: BorderRadius.circular(14),
               onTap: _pickTime,
               child: InputDecorator(
-                isEmpty: _minutes == null,
+                isEmpty: minutes == null,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.schedule),
                   hintText: 'Add a time',
                   // ✕ clears the time, making it an untimed activity.
-                  suffixIcon: _minutes == null
+                  suffixIcon: minutes == null
                       ? null
                       : IconButton(
-                    tooltip: 'Clear time',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => setState(() => _minutes = null),
-                  ),
+                          tooltip: 'Clear time',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => ref
+                              .read(
+                                _activityTimeProvider(_initialMinutes).notifier,
+                              )
+                              .clear(),
+                        ),
                 ),
-                child: Text(formatActivityTime(_minutes)),
+                child: Text(formatActivityTime(minutes)),
               ),
             ),
             const SizedBox(height: 20),
@@ -332,7 +371,8 @@ class _ActivityFormState extends ConsumerState<_ActivityForm> {
               controller: _note,
               minLines: 3,
               maxLines: 5,
-              maxLength: 200, // shows the "0/200" counter
+              maxLength: 200,
+              // shows the "0/200" counter
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 hintText: 'Anything to remember…',
@@ -423,7 +463,10 @@ class _FieldLabel extends StatelessWidget {
           style: text.titleSmall,
           children: [
             if (required)
-              TextSpan(text: ' *', style: TextStyle(color: scheme.error))
+              TextSpan(
+                text: ' *',
+                style: TextStyle(color: scheme.error),
+              )
             else
               TextSpan(
                 text: ' (optional)',
