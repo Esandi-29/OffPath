@@ -138,7 +138,7 @@ There are also **10 manual test cases** documented in the project report. These 
 
 The signed release APK is available here:
 
-[**OffPath v1.0 APK**]([RELEASE_LINK_HERE](https://drive.google.com/file/d/1yWFkxPxvYtUcydXUI_wWtMjKJHwdixWE/view?usp=sharing))
+[**OffPath v1.0 APK**](https://drive.google.com/file/d/1yWFkxPxvYtUcydXUI_wWtMjKJHwdixWE/view?usp=sharing)
 
 ## Versions
 
